@@ -534,7 +534,7 @@ img[data-g],.dlg img{cursor:zoom-in}
 
 <section class="tab" id="tab-fire">
   <div class="sec-h"><h2>Fire Kayıtları</h2>
-    <div class="sp"><button class="btn sm" id="frExcel">Excel'e aktar</button> <button class="btn sm" id="frYaz">Yazdır</button></div></div>
+    <div class="sp"><button class="btn sm primary" id="frGir">🔥 Fire Gir</button> <button class="btn sm" id="frExcel">Excel'e aktar</button> <button class="btn sm" id="frYaz">Yazdır</button></div></div>
   <div class="kpis" id="frKpi"></div>
   <div class="card">
     <div class="toolbar" style="flex-wrap:wrap;gap:8px">
@@ -544,7 +544,7 @@ img[data-g],.dlg img{cursor:zoom-in}
       <input id="frAra" placeholder="Ürün / parti ara" style="font-size:14px;flex:1;min-width:140px">
       <button class="btn sm" id="frTum">Tüm geçmiş</button>
     </div>
-    <p class="hint">Stoktan çıkış bölümünde <b>Fire</b> türü seçilerek yapılan çıkışlar burada listelenir. Her kayda fire sebebi ve açıklama eklenebilir.</p>
+    <p class="hint">Yukarıdaki <b>🔥 Fire Gir</b> butonuyla doğrudan fire kaydı oluşturabilirsiniz. Her kayda fire sebebi ve açıklama eklenebilir.</p>
     <div id="frListe"></div>
   </div>
 </section>
@@ -3960,6 +3960,39 @@ function fireDuzenle(ids,sonra){ const hs=ids.map(i=>V.hareketler.find(h=>h.id==
   tarihMaske($("#frd_t",b));
   $$("#frd_s button",b).forEach(x=>x.onclick=()=>{ sebep=sebep===x.dataset.s?"":x.dataset.s; $$("#frd_s button",b).forEach(y=>y.classList.toggle("on",y.dataset.s===sebep)); });
 }
+function fireGirDlg(sonra){
+  const kres=aktifKres(); const urunler=Object.values(V.urunler).filter(u=>stokOf(u.barkod,kres)>0).sort((a,b)=>a.ad.localeCompare(b.ad,"tr"));
+  if(!urunler.length){ toast("Bu kreşte stokta ürün yok",1); return; }
+  let sebep="", secBarkod=urunler[0].barkod;
+  function lotBilgi(bk){ const ls=fefoSirala(lotlarOf(bk,kres).filter(l=>!l.bloke&&!l.red&&kalanOf(l.id)>0)); const top=yuvarla(ls.reduce((t,l)=>t+kalanOf(l.id),0)); const u=V.urunler[bk]||{}; return {ls,top,u}; }
+  function lotOzet(bk){ const {ls,top,u}=lotBilgi(bk); return ls.length?`<span class="small muted">${nf(top,3)} ${esc(u.birim||"")} stokta · ${ls.length} parti (FIFO)</span>`:'<span class="small muted">Stok yok</span>'; }
+  const b=dlg("🔥 Fire Gir",`
+    <label class="f">Ürün<select id="fg_u" style="font-size:16px">${urunler.map(u=>`<option value="${esc(u.barkod)}">${esc(u.ad)}${u.marka?" · "+esc(u.marka):""} — ${nf(stokOf(u.barkod,kres))} ${esc(u.birim||"")}</option>`).join("")}</select></label>
+    <div id="fg_lot">${lotOzet(secBarkod)}</div>
+    <div class="inrow" style="gap:8px;margin-top:8px"><label class="f" style="flex:1">Miktar<input id="fg_m" type="text" inputmode="decimal" autocomplete="off" style="font-size:20px" placeholder="0"><button type="button" class="btn sm" id="fg_tam" style="margin-top:6px">Tamamı</button></label>
+    <label class="f" style="flex:1">Fire tarihi<input id="fg_t" inputmode="numeric" value="${trTarih(bugun())}" style="font-size:16px"></label></div>
+    <div class="small muted" style="margin-top:8px">Fire sebebi</div><div class="chips" id="fg_s" style="flex-wrap:wrap">${FIRE_SEBEPLER.map(s=>`<button type="button" data-s="${esc(s)}">${esc(s)}</button>`).join("")}</div>
+    <label class="f" style="margin-top:8px">Açıklama<input id="fg_a" placeholder="Örn. mutfakta süt tenceresi devrildi" style="font-size:16px"></label>
+    <p id="fg_e" class="neg" style="display:none;font-weight:700"></p>`,
+    [{t:"Vazgeç"},{t:"Kaydet",c:"primary",f:()=>{
+      const bk=$("#fg_u",b).value; const {ls,top,u}=lotBilgi(bk);
+      const mv=String($("#fg_m",b).value).replace(/\s/g,""); let m=+(mv.includes(",")?mv.replace(/\./g,"").replace(",","."):mv);
+      if(m>top && m-top<0.01) m=top;
+      const e=$("#fg_e",b);
+      if(!(m>0)||m>top+1e-9){ e.textContent="⚠ Miktar 0 ile "+nf(top,3)+" arasında olmalı"; e.style.display="block"; return false; }
+      const t=tarihCoz($("#fg_t",b).value); if(!t){ e.textContent="⚠ Tarihi gg.aa.yyyy yazın"; e.style.display="block"; return false; }
+      const ack=$("#fg_a",b).value.trim(); const grup=uid("g"); let kal=m;
+      for(const l of ls){ if(kal<=1e-9) break; const al=Math.min(kal,kalanOf(l.id)); kal=yuvarla(kal-al);
+        const hh=hareketEkle({tur:"FIRE",kres,barkod:l.barkod,lotId:l.id,miktar:-al,fiyat:l.fiyat,ack:ack||undefined,grup,tarih:t});
+        if(sebep) hh.sebep=sebep; }
+      kaydet(); bip(); toast("🔥 Fire: "+(u.ad||"")+" · "+nf(m)+" "+(u.birim||"")); sonra&&sonra();
+    }}],true);
+  $("#fg_u",b).onchange=()=>{ secBarkod=$("#fg_u",b).value; $("#fg_lot",b).innerHTML=lotOzet(secBarkod); };
+  $("#fg_tam",b).onclick=()=>{ const {top}=lotBilgi($("#fg_u",b).value); $("#fg_m",b).value=String(top).replace(".",","); };
+  $$("#fg_s button",b).forEach(x=>x.onclick=()=>{ sebep=sebep===x.dataset.s?"":x.dataset.s; $$("#fg_s button",b).forEach(y=>y.classList.toggle("on",y.dataset.s===sebep)); });
+  tarihMaske($("#fg_t",b));
+  setTimeout(()=>{ const i=$("#fg_m",b); i&&i.focus(); },50);
+}
 function imhaSebep(h){ return h.sebep||(/tarih[iı]?\s*ge[cç]|ge[cç]ti|ge[cç]mi[sş]/i.test((h.ack||"").replace(/İ/g,"i"))?IMHA_SEBEPLER[0]:((h.belgeIds||[]).length?"Sebep imha tutanağında belirtilmiştir":"")); }
 function imhaMik(h){ return h.stoksuz?(+h.imhaMiktar||0):-h.miktar; }
 function imhaLot(h){ return h.stoksuz?{lot:h.parti||"",skt:h.skt||"",sktTur:h.sktTur||"STT"}:(V.lotlar[h.lotId]||{}); }
@@ -4044,6 +4077,7 @@ SAYFA.fire = {
       $("#frBit").value=bugun(); }
     ["frBas","frBit","frKres","frAra"].forEach(i=>$("#"+i).addEventListener("input",()=>this.goster()));
     $("#frTum").onclick=()=>{ $("#frBas").value=""; $("#frBit").value=""; this.goster(); };
+    $("#frGir").onclick=()=>fireGirDlg(()=>this.goster());
     $("#frExcel").onclick=()=>this.excel(); $("#frYaz").onclick=()=>yazdir('<div class="rapor"><h2>Fire Kayıtları · '+esc($("#frKres").value||"Tüm kreşler")+" · "+trTarih(bugun())+"</h2>"+$("#frListe").innerHTML+"</div>"); },
   veri(){ const b=$("#frBas").value||"0000", s=$("#frBit").value||"9999", kr=$("#frKres").value, t=katla($("#frAra").value);
     return fireHareketleri().filter(h=>{ const g=fireGunu(h); return g>=b&&g<=s&&(!kr||h.kres===kr)&&(!t||katla(urunAd(h.barkod)+" "+((V.lotlar[h.lotId]||{}).lot||"")+" "+(h.ack||"")).includes(t)); })

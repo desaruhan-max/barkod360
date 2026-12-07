@@ -3963,22 +3963,29 @@ function fireDuzenle(ids,sonra){ const hs=ids.map(i=>V.hareketler.find(h=>h.id==
 function fireGirDlg(sonra){
   const kres=aktifKres(); const urunler=Object.values(V.urunler).filter(u=>stokOf(u.barkod,kres)>0).sort((a,b)=>a.ad.localeCompare(b.ad,"tr"));
   if(!urunler.length){ toast("Bu kreşte stokta ürün yok",1); return; }
-  let sebep="", secBarkod=urunler[0].barkod;
+  let sebep="", secBarkod="";
   function lotBilgi(bk){ const ls=fefoSirala(lotlarOf(bk,kres).filter(l=>!l.bloke&&!l.red&&kalanOf(l.id)>0)); const top=yuvarla(ls.reduce((t,l)=>t+kalanOf(l.id),0)); const u=V.urunler[bk]||{}; return {ls,top,u}; }
-  function lotOzet(bk){ const {ls,top,u}=lotBilgi(bk); return ls.length?`<span class="small muted">${nf(top,3)} ${esc(u.birim||"")} stokta · ${ls.length} parti (FIFO)</span>`:'<span class="small muted">Stok yok</span>'; }
+  function lotOzet(bk){ if(!bk) return '<span class="small muted">Önce ürün seçin</span>'; const {ls,top,u}=lotBilgi(bk); return ls.length?`<span class="small muted">${nf(top,3)} ${esc(u.birim||"")} stokta · ${ls.length} parti (FIFO)</span>`:'<span class="small muted">Stok yok</span>'; }
+  function urunSatir(u){ return `<div class="fg-sonuc" data-bk="${esc(u.barkod)}" style="padding:8px 10px;cursor:pointer;border-bottom:1px solid #eee;display:flex;justify-content:space-between;align-items:center"><span><b>${esc(u.ad)}</b>${u.marka?' <span class="small muted">· '+esc(u.marka)+'</span>':''}</span><span class="small" style="white-space:nowrap;margin-left:12px;color:#1B6B52;font-weight:700">${nf(stokOf(u.barkod,kres))} ${esc(u.birim||"")}</span></div>`; }
+  function filtrele(ara){ const t=katla(ara); const r=t?urunler.filter(u=>katla(u.ad+" "+(u.marka||"")+" "+u.barkod).includes(t)).slice(0,15):urunler.slice(0,15); const el=$("#fg_list",b); el.innerHTML=r.length?r.map(u=>urunSatir(u)).join(""):'<div class="small muted" style="padding:10px">Ürün bulunamadı</div>'; el.style.display="block"; sonucTikla(); }
+  function sonucTikla(){ $$("#fg_list .fg-sonuc",b).forEach(x=>x.onmouseover=()=>x.style.background="#f0f7f4"); $$("#fg_list .fg-sonuc",b).forEach(x=>x.onmouseout=()=>x.style.background=""); $$("#fg_list .fg-sonuc",b).forEach(x=>x.onclick=()=>{ secBarkod=x.dataset.bk; const u=V.urunler[secBarkod]||{}; $("#fg_ara",b).value=u.ad+(u.marka?" · "+u.marka:""); $("#fg_list",b).style.display="none"; $("#fg_sec",b).innerHTML='<span class="pill ok" style="font-size:14px">✓ '+esc(u.ad)+'</span>'; $("#fg_lot",b).innerHTML=lotOzet(secBarkod); $("#fg_m",b).focus(); }); }
   const b=dlg("🔥 Fire Gir",`
-    <label class="f">Ürün<select id="fg_u" style="font-size:16px">${urunler.map(u=>`<option value="${esc(u.barkod)}">${esc(u.ad)}${u.marka?" · "+esc(u.marka):""} — ${nf(stokOf(u.barkod,kres))} ${esc(u.birim||"")}</option>`).join("")}</select></label>
-    <div id="fg_lot">${lotOzet(secBarkod)}</div>
+    <label class="f">Ürün ara<input id="fg_ara" type="text" autocomplete="off" placeholder="Ürün adı, marka veya barkod yazın..." style="font-size:16px"></label>
+    <div id="fg_list" style="max-height:200px;overflow-y:auto;border:1px solid #ddd;border-radius:8px;background:#fff;display:none"></div>
+    <div id="fg_sec" style="margin:6px 0"></div>
+    <div id="fg_lot">${lotOzet("")}</div>
+    <input type="hidden" id="fg_u">
     <div class="inrow" style="gap:8px;margin-top:8px"><label class="f" style="flex:1">Miktar<input id="fg_m" type="text" inputmode="decimal" autocomplete="off" style="font-size:20px" placeholder="0"><button type="button" class="btn sm" id="fg_tam" style="margin-top:6px">Tamamı</button></label>
     <label class="f" style="flex:1">Fire tarihi<input id="fg_t" inputmode="numeric" value="${trTarih(bugun())}" style="font-size:16px"></label></div>
     <div class="small muted" style="margin-top:8px">Fire sebebi</div><div class="chips" id="fg_s" style="flex-wrap:wrap">${FIRE_SEBEPLER.map(s=>`<button type="button" data-s="${esc(s)}">${esc(s)}</button>`).join("")}</div>
     <label class="f" style="margin-top:8px">Açıklama<input id="fg_a" placeholder="Örn. mutfakta süt tenceresi devrildi" style="font-size:16px"></label>
     <p id="fg_e" class="neg" style="display:none;font-weight:700"></p>`,
     [{t:"Vazgeç"},{t:"Kaydet",c:"primary",f:()=>{
-      const bk=$("#fg_u",b).value; const {ls,top,u}=lotBilgi(bk);
+      const bk=secBarkod; const e=$("#fg_e",b);
+      if(!bk){ e.textContent="⚠ Önce listeden bir ürün seçin"; e.style.display="block"; return false; }
+      const {ls,top,u}=lotBilgi(bk);
       const mv=String($("#fg_m",b).value).replace(/\s/g,""); let m=+(mv.includes(",")?mv.replace(/\./g,"").replace(",","."):mv);
       if(m>top && m-top<0.01) m=top;
-      const e=$("#fg_e",b);
       if(!(m>0)||m>top+1e-9){ e.textContent="⚠ Miktar 0 ile "+nf(top,3)+" arasında olmalı"; e.style.display="block"; return false; }
       const t=tarihCoz($("#fg_t",b).value); if(!t){ e.textContent="⚠ Tarihi gg.aa.yyyy yazın"; e.style.display="block"; return false; }
       const ack=$("#fg_a",b).value.trim(); const grup=uid("g"); let kal=m;
@@ -3987,11 +3994,13 @@ function fireGirDlg(sonra){
         if(sebep) hh.sebep=sebep; }
       kaydet(); bip(); toast("🔥 Fire: "+(u.ad||"")+" · "+nf(m)+" "+(u.birim||"")); sonra&&sonra();
     }}],true);
-  $("#fg_u",b).onchange=()=>{ secBarkod=$("#fg_u",b).value; $("#fg_lot",b).innerHTML=lotOzet(secBarkod); };
-  $("#fg_tam",b).onclick=()=>{ const {top}=lotBilgi($("#fg_u",b).value); $("#fg_m",b).value=String(top).replace(".",","); };
+  $("#fg_ara",b).addEventListener("input",()=>filtrele($("#fg_ara",b).value));
+  $("#fg_ara",b).addEventListener("focus",()=>filtrele($("#fg_ara",b).value));
+  document.addEventListener("click",function _fgOut(ev){ if(!ev.target.closest("#fg_list")&&!ev.target.closest("#fg_ara")){ $("#fg_list",b).style.display="none"; document.removeEventListener("click",_fgOut); } });
+  $("#fg_tam",b).onclick=()=>{ if(!secBarkod){ toast("Önce ürün seçin",1); return; } const {top}=lotBilgi(secBarkod); $("#fg_m",b).value=String(top).replace(".",","); };
   $$("#fg_s button",b).forEach(x=>x.onclick=()=>{ sebep=sebep===x.dataset.s?"":x.dataset.s; $$("#fg_s button",b).forEach(y=>y.classList.toggle("on",y.dataset.s===sebep)); });
   tarihMaske($("#fg_t",b));
-  setTimeout(()=>{ const i=$("#fg_m",b); i&&i.focus(); },50);
+  setTimeout(()=>{ const i=$("#fg_ara",b); i&&i.focus(); },50);
 }
 function imhaSebep(h){ return h.sebep||(/tarih[iı]?\s*ge[cç]|ge[cç]ti|ge[cç]mi[sş]/i.test((h.ack||"").replace(/İ/g,"i"))?IMHA_SEBEPLER[0]:((h.belgeIds||[]).length?"Sebep imha tutanağında belirtilmiştir":"")); }
 function imhaMik(h){ return h.stoksuz?(+h.imhaMiktar||0):-h.miktar; }

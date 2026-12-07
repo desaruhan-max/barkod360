@@ -169,6 +169,7 @@ label.fotoCek small{font-weight:600;opacity:.8;font-size:12px}
 .kbtn.p{background:linear-gradient(135deg,#7a2f22,#b0533a)}
 .kbtn.a{background:linear-gradient(135deg,#8a5a14,#c98a2e)}
 .kbtn.r{background:linear-gradient(135deg,#8c2b2b,#c4493f)}
+.kbtn.f{background:linear-gradient(135deg,#b34700,#e06000)}
 .kbtn.o{background:linear-gradient(135deg,#123b34,#1f5a4c);box-shadow:0 6px 22px rgba(0,0,0,.12),inset 0 0 0 2px var(--gold)}
 .kbtn .ico{width:52px;height:52px;border-radius:14px;background:rgba(255,255,255,.18);display:flex;align-items:center;justify-content:center}
 .kbtn .ico svg{width:30px;height:30px;stroke:#fff;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
@@ -288,6 +289,7 @@ img[data-g],.dlg img{cursor:zoom-in}
     <button data-tab="stok"><span class="i"><svg viewBox="0 0 24 24"><path d="M3 8l9-5 9 5-9 5z"/><path d="M3 8v8l9 5 9-5V8"/><path d="M12 13v8"/></svg></span>STOK DURUMU</button>
     <button data-tab="skt"><span class="i"><svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/></svg></span>STT / TETT TAKİBİ</button>
     <button data-tab="imha"><span class="i"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg></span>İMHA KAYITLARI</button>
+    <button data-tab="fire"><span class="i"><svg viewBox="0 0 24 24"><path d="M12 2c-1 4-4 6-4 10a4 4 0 0 0 8 0c0-4-3-6-4-10z"/><path d="M12 22c-2 0-3-1-3-3 0-2 3-4 3-4s3 2 3 4c0 2-1 3-3 3z"/></svg></span>FİRE KAYITLARI</button>
     <button data-tab="lot"><span class="i"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-5-5"/></svg></span>LOT / GERİ ÇAĞIRMA</button>
     <div class="sep"></div>
     <button data-tab="urunler"><span class="i"><svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg></span>Ürün Kartları</button>
@@ -332,6 +334,10 @@ img[data-g],.dlg img{cursor:zoom-in}
       <span class="ico"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg></span>
       <span class="kt">İMHA KAYITLARI</span><span class="kd">İmha edilen ürünler · tarih, sebep ve imha tutanağı · geçmişe dönük liste</span>
       <span class="ks" id="kImhaSt"></span></button>
+    <button class="kbtn f" data-go="fire"><span class="arr">→</span>
+      <span class="ico"><svg viewBox="0 0 24 24"><path d="M12 2c-1 4-4 6-4 10a4 4 0 0 0 8 0c0-4-3-6-4-10z"/><path d="M12 22c-2 0-3-1-3-3 0-2 3-4 3-4s3 2 3 4c0 2-1 3-3 3z"/></svg></span>
+      <span class="kt">FİRE KAYITLARI</span><span class="kd">Dökülen, kırılan, bozulan ürünler · fire sebebi ve tutarı · kreş bazlı fire raporu</span>
+      <span class="ks" id="kFireSt"></span></button>
   </div>
 </section>
 
@@ -523,6 +529,23 @@ img[data-g],.dlg img{cursor:zoom-in}
     <p class="hint"><b>Tutanak dosyasını (Word, PDF ya da resim) ilgili satırın üstüne sürükleyip bırakın</b> ya da satırdaki düğmeden ekleyin. Stok Durumu ya da STT / TETT sayfasında <b>İmha</b>'ya basınca kayıt buraya düşer. Her kayda imha sebebi ve imha tutanağının fotoğrafı eklenir.</p>
     <div id="imListe"></div>
     <div style="margin-top:8px"><button class="btn sm" id="imTopluBtn">Seçililere sebep / tutanak ekle</button></div>
+  </div>
+</section>
+
+<section class="tab" id="tab-fire">
+  <div class="sec-h"><h2>Fire Kayıtları</h2>
+    <div class="sp"><button class="btn sm" id="frExcel">Excel'e aktar</button> <button class="btn sm" id="frYaz">Yazdır</button></div></div>
+  <div class="kpis" id="frKpi"></div>
+  <div class="card">
+    <div class="toolbar" style="flex-wrap:wrap;gap:8px">
+      <label class="f" style="margin:0">Başlangıç<input id="frBas" type="date"></label>
+      <label class="f" style="margin:0">Bitiş<input id="frBit" type="date"></label>
+      <select id="frKres" style="font-size:14px"></select>
+      <input id="frAra" placeholder="Ürün / parti ara" style="font-size:14px;flex:1;min-width:140px">
+      <button class="btn sm" id="frTum">Tüm geçmiş</button>
+    </div>
+    <p class="hint">Stoktan çıkış bölümünde <b>Fire</b> türü seçilerek yapılan çıkışlar burada listelenir. Her kayda fire sebebi ve açıklama eklenebilir.</p>
+    <div id="frListe"></div>
   </div>
 </section>
 
@@ -1938,6 +1961,7 @@ SAYFA.konsol = { goster(){
   $("#kCikisSt").textContent="Bugün "+hb.filter(h=>CIKIS_TURLERI.includes(h.tur)).length+" çıkış";
   $("#kSktSt").textContent=gecti?gecti+" parti imha bekliyor":(yak?yak+" parti bu hafta dolacak":"Sorun yok");
   { const im=imhaHareketleri(); const e=$("#kImhaSt"); if(e) e.textContent=im.length?im.length+" imha kaydı · "+im.filter(h=>!(h.belgeIds||[]).length).length+" tutanaksız":"Henüz imha yok"; }
+  { const fr=fireHareketleri(); const e=$("#kFireSt"); if(e){ const siz=fr.filter(h=>!fireSebep(h)).length; e.textContent=fr.length?fr.length+" fire kaydı"+(siz?" · "+siz+" sebebi yok":""):"Henüz fire kaydı yok"; } }
   let ban="";
   yarimSayimlar().forEach(ys=>{ ban+=`<div class="banner"><span>Yarım kalmış sayım: <b>${esc(ys.kres)}</b> (${Object.keys(ys.sayilan||{}).length} kalem).</span><button class="btn sm" data-sykres="${esc(ys.kres)}">Sayıma dön</button></div>`; });
   const sy=V.ayar.sonYedek; const gun=sy?Math.floor((Date.now()-new Date(sy))/864e5):null;
@@ -3918,6 +3942,24 @@ SAYFA.menu={ ilk:false,
 
 /* ================== İMHA KAYITLARI ================== */
 const IMHA_SEBEPLER=["Tarihi geçti (STT/TETT)","Bozuk / küflenmiş / kokmuş","Böceklenme / haşere bulaşması","Ambalaj hasarlı","Soğuk zincir bozuldu","Geri çağırma / bloke","Kabul edilmedi / yanlış ürün","Diğer"];
+const FIRE_SEBEPLER=["Döküldü / devrildi","Kırıldı / ezildi","Yanlış pişirme / fazla pişti","Bozuldu (buzdolabı arızası vb.)","Yanlış hazırlık / kesim hatası","Fazla üretim (artan)","Depolama hatası","Diğer"];
+function fireHareketleri(){ return V.hareketler.filter(h=>h.tur==="FIRE"&&!h.tersId); }
+function fireSebep(h){ return h.sebep||((h.ack||"").trim()||""); }
+function fireGunu(h){ if(h.tarih) return h.tarih; const d=new Date(h.t); return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate()); }
+function fireMik(h){ return -h.miktar; }
+function fireDuzenle(ids,sonra){ const hs=ids.map(i=>V.hareketler.find(h=>h.id===i)).filter(Boolean); if(!hs.length) return; const h0=hs[0];
+  const u=V.urunler[h0.barkod]||{}; let sebep=h0.sebep||"";
+  const b=dlg("Fire sebebi",`<p class="small">${hs.length>1?"<b>"+hs.length+" fire kaydı</b> seçildi":"<b>"+esc(u.ad||h0.barkod)+"</b> · "+esc(KISA[h0.kres]||h0.kres)+" · "+nf(fireMik(h0),3)+" "+esc(u.birim||"")}</p>
+    <label class="f">Fire tarihi<input id="frd_t" inputmode="numeric" value="${trTarih(fireGunu(h0))}" style="font-size:16px"></label>
+    <div class="small muted">Fire sebebi</div><div class="chips" id="frd_s" style="flex-wrap:wrap">${FIRE_SEBEPLER.map(s=>`<button type="button" data-s="${esc(s)}" class="${s===sebep?"on":""}">${esc(s)}</button>`).join("")}</div>
+    <label class="f" style="margin-top:8px">Açıklama<input id="frd_a" value="${esc(h0.ack||"")}" placeholder="Örn. mutfakta süt tenceresi devrildi" style="font-size:16px"></label>
+    <p id="frd_h" class="neg" style="display:none;font-weight:700"></p>`,
+    [{t:"Vazgeç"},{t:"Kaydet",c:"primary",f:()=>{ const t=tarihCoz($("#frd_t",b).value); if(!t){ const e=$("#frd_h",b); e.textContent="⚠ Tarihi gg.aa.yyyy yazın"; e.style.display="block"; return false; }
+      for(const h of hs){ h.tarih=t; h.sebep=sebep||undefined; h.ack=$("#frd_a",b).value.trim()||undefined; }
+      kaydet(); toast("Fire kaydı güncellendi"); sonra&&sonra(); }}],true);
+  tarihMaske($("#frd_t",b));
+  $$("#frd_s button",b).forEach(x=>x.onclick=()=>{ sebep=sebep===x.dataset.s?"":x.dataset.s; $$("#frd_s button",b).forEach(y=>y.classList.toggle("on",y.dataset.s===sebep)); });
+}
 function imhaSebep(h){ return h.sebep||(/tarih[iı]?\s*ge[cç]|ge[cç]ti|ge[cç]mi[sş]/i.test((h.ack||"").replace(/İ/g,"i"))?IMHA_SEBEPLER[0]:((h.belgeIds||[]).length?"Sebep imha tutanağında belirtilmiştir":"")); }
 function imhaMik(h){ return h.stoksuz?(+h.imhaMiktar||0):-h.miktar; }
 function imhaLot(h){ return h.stoksuz?{lot:h.parti||"",skt:h.skt||"",sktTur:h.sktTur||"STT"}:(V.lotlar[h.lotId]||{}); }
@@ -3993,6 +4035,29 @@ function imhaKayitDuzenle(id,sonra){ const h=V.hareketler.find(z=>z.id===id); if
   tarihMaske($("#id_t",b)); if(sz) tarihMaske($("#id_s",b)); }
 // imha kaydedilince İmha Kayıtları sayfasına geç ve sebep/tutanak penceresini aç
 function imhaSayfasinaGit(ids){ if(!ids||!ids.length) return; setTimeout(()=>{ sekme("imha"); setTimeout(()=>imhaDuzenle(ids,()=>SAYFA.imha.goster()),150); },200); }
+SAYFA.fire = {
+  ilk(){ selDoldur($("#frKres"),KRESLER.map(k=>[k,k]),"","Tüm kreşler");
+    ["frBas","frBit","frKres","frAra"].forEach(i=>$("#"+i).addEventListener("input",()=>this.goster()));
+    $("#frTum").onclick=()=>{ $("#frBas").value=""; $("#frBit").value=""; this.goster(); };
+    $("#frExcel").onclick=()=>this.excel(); $("#frYaz").onclick=()=>yazdir('<div class="rapor"><h2>Fire Kayıtları · '+esc($("#frKres").value||"Tüm kreşler")+" · "+trTarih(bugun())+"</h2>"+$("#frListe").innerHTML+"</div>"); },
+  veri(){ const b=$("#frBas").value||"0000", s=$("#frBit").value||"9999", kr=$("#frKres").value, t=katla($("#frAra").value);
+    return fireHareketleri().filter(h=>{ const g=fireGunu(h); return g>=b&&g<=s&&(!kr||h.kres===kr)&&(!t||katla(urunAd(h.barkod)+" "+((V.lotlar[h.lotId]||{}).lot||"")+" "+(h.ack||"")).includes(t)); })
+      .sort((a,c)=>fireGunu(c).localeCompare(fireGunu(a))||String(c.t).localeCompare(String(a.t))); },
+  goster(){ const r=this.veri(); this._r=r; const top=r.reduce((t,h)=>t+fireMik(h)*(h.fiyat||0),0), siz=r.filter(h=>!fireSebep(h)).length;
+    $("#frKpi").innerHTML=`<div class="kpi"><b>${r.length}</b><span>Fire kaydı</span></div><div class="kpi"><b>${tl(top).replace(" ₺","")}</b><span>Fire tutarı (₺)</span></div><div class="kpi ${siz?"warn":""}"><b>${siz}</b><span>Sebebi girilmemiş</span></div>`;
+    $("#frListe").innerHTML=r.length?`<div class="tw"><table class="rt"><thead><tr><th>Tarih</th><th>Kreş</th><th>Ürün</th><th>Parti / STT</th><th class="r">Miktar</th><th class="r">Tutar</th><th>Sebep</th><th></th></tr></thead><tbody>
+      ${r.map(h=>{ const l=V.lotlar[h.lotId]||{}, u=V.urunler[h.barkod]||{};
+        return `<tr><td class="m">${trTarih(fireGunu(h))}<div class="small muted">${esc(trTarihSaat(h.t).slice(11))}</div></td><td class="m">${esc(KISA[h.kres]||h.kres)}</td><td>${esc(urunAd(h.barkod))}</td><td>${esc(l.lot||"—")}<div class="small muted">${l.skt?(l.sktTur||"STT")+" "+trTarih(l.skt):""}</div></td><td class="r"><b>${nf(fireMik(h),3)}</b> ${esc(u.birim||"")}</td><td class="r">${h.fiyat!=null?tl(fireMik(h)*h.fiyat):""}</td>
+        <td>${fireSebep(h)?`<span class="pill ok">${esc(fireSebep(h))}</span>`:'<span class="pill no">Sebep yok</span>'}</td>
+        <td class="act" style="white-space:nowrap"><button class="btn sm primary" data-frd="${esc(h.id)}">✎ Sebep yaz</button> <button class="btn sm danger" data-frk="${esc(h.id)}" title="Fire kaydını iptal et">🗑</button></td></tr>`; }).join("")}</tbody></table></div>`:'<div class="empty">Bu aralıkta fire kaydı yok. Geçmişi görmek için "Tüm geçmiş"e basın.</div>';
+    $$("#frListe [data-frd]").forEach(x=>x.onclick=()=>fireDuzenle([x.dataset.frd],()=>this.goster()));
+    $$("#frListe [data-frk]").forEach(x=>x.onclick=()=>tersKayit(x.dataset.frk)); },
+  excel(){ const r=this._r||[]; if(!r.length){ toast("Fire kaydı yok",1); return; }
+    const H=["Tarih","Kreş","Ürün","Marka","Barkod","Parti","STT/TETT","Miktar","Birim","Tutar","Sebep","Açıklama"];
+    const rows=[[{v:"Fire Kayıtları · "+($("#frKres").value||"Tüm kreşler")+" · "+trTarih(bugun()),s:XLSX_STIL.ust}],H.map(v=>({v,s:XLSX_STIL.baslik}))];
+    r.forEach(h=>{ const l=V.lotlar[h.lotId]||{}, u=V.urunler[h.barkod]||{}; rows.push([trTarih(fireGunu(h)),h.kres,u.ad||h.barkod,u.marka||"",h.barkod,l.lot||"",l.skt?(l.sktTur||"STT")+" "+trTarih(l.skt):"",{v:yuvarla(fireMik(h)),s:XLSX_STIL.sayi},u.birim||"",h.fiyat!=null?{v:yuvarla(fireMik(h)*h.fiyat),s:XLSX_STIL.sayi}:"",fireSebep(h),h.ack||""]); });
+    indir("fire kayitlari "+trTarih(bugun())+".xlsx",xlsxOlustur([{ad:"Fire",sutunlar:[11,20,32,16,16,14,18,9,8,10,26,30],satirlar:rows,donuk:2}])); toast("Excel dosyası indirildi (İndirilenler)"); }
+};
 SAYFA.imha = {
   ilk(){ selDoldur($("#imKres"),KRESLER.map(k=>[k,k]),"","Tüm kreşler");
     ["imBas","imBit","imKres","imTut","imAra"].forEach(i=>$("#"+i).addEventListener("input",()=>this.goster()));

@@ -4037,6 +4037,11 @@ function imhaKayitDuzenle(id,sonra){ const h=V.hareketler.find(z=>z.id===id); if
 function imhaSayfasinaGit(ids){ if(!ids||!ids.length) return; setTimeout(()=>{ sekme("imha"); setTimeout(()=>imhaDuzenle(ids,()=>SAYFA.imha.goster()),150); },200); }
 SAYFA.fire = {
   ilk(){ selDoldur($("#frKres"),KRESLER.map(k=>[k,k]),"","Tüm kreşler");
+    /* FIFO: stokta kalan lotların en eski giriş tarihini bul → başlangıç; bitiş = bugün */
+    { const aktifLotlar=Object.values(V.lotlar).filter(l=>kalanOf(l.id)>0 && l.girisTarihi);
+      if(aktifLotlar.length){ const enEski=aktifLotlar.reduce((m,l)=>l.girisTarihi<m?l.girisTarihi:m, aktifLotlar[0].girisTarihi);
+        $("#frBas").value=enEski; } else { $("#frBas").value=bugun(); }
+      $("#frBit").value=bugun(); }
     ["frBas","frBit","frKres","frAra"].forEach(i=>$("#"+i).addEventListener("input",()=>this.goster()));
     $("#frTum").onclick=()=>{ $("#frBas").value=""; $("#frBit").value=""; this.goster(); };
     $("#frExcel").onclick=()=>this.excel(); $("#frYaz").onclick=()=>yazdir('<div class="rapor"><h2>Fire Kayıtları · '+esc($("#frKres").value||"Tüm kreşler")+" · "+trTarih(bugun())+"</h2>"+$("#frListe").innerHTML+"</div>"); },

@@ -3074,6 +3074,40 @@ SAYFA.stok = {
     const kr=$("#stKapsam")&&$("#stKapsam").value==="tum"?null:aktifKres(); const sira=sayimSirasi(kr); const sr=b=>sira.has(b)?sira.get(b):1e9;
     return r.sort((a,b)=>sr(a.b)-sr(b.b)||a.u.ad.localeCompare(b.u.ad,"tr")); },
   goster(){ kresCiz(); const r=this.veri(); const kap=$("#stKapsam").value;
+    // Barkodsuz ürün uyarı bandı
+    const bkUrunler=Object.values(V.urunler).filter(u=>u.barkod&&u.barkod.startsWith("BK"));
+    let bkBant=document.getElementById("bkUyariBant");
+    if(bkUrunler.length){
+      if(!bkBant){ bkBant=document.createElement("div"); bkBant.id="bkUyariBant"; bkBant.style.cssText="background:#fff3cd;border:1px solid #ffc107;border-radius:8px;padding:10px 16px;margin-bottom:12px;cursor:pointer;display:flex;align-items:center;gap:10px;font-size:14px"; $("#stTablo").parentNode.insertBefore(bkBant,$("#stTablo")); }
+      bkBant.innerHTML=`<span style="font-size:22px">⚠️</span><div><b>Barkodsuz Ürünler: ${bkUrunler.length}</b><div class="small muted">Bu ürünlerin barkodu henüz tanımlanmadı. Tıklayarak listeyi görebilirsiniz.</div></div>`;
+      bkBant.onclick=()=>{
+        const icerik=bkUrunler.sort((a,b)=>a.ad.localeCompare(b.ad,"tr")).map(u=>{
+          const stk=stokOf(u.barkod,kap==="tum"?null:aktifKres());
+          return `<tr><td><b>${esc(u.barkod)}</b></td><td>${esc(u.ad)}</td><td>${esc(u.birim||"")}</td><td class="r">${nf(stk)}</td><td><button class="btn sm primary" data-bkguncelle="${esc(u.barkod)}">Barkod Ekle</button></td></tr>`;
+        }).join("");
+        const d=dlg("Barkodsuz Ürünler",`<p>Bu ürünlerin gerçek barkodu gelince <b>Barkod Ekle</b> butonuna basarak güncelleyebilirsiniz.</p><div class="tw"><table class="rt"><thead><tr><th>Geçici Kod</th><th>Ürün</th><th>Birim</th><th class="r">Stok</th><th></th></tr></thead><tbody>${icerik}</tbody></table></div>`,[{t:"Kapat"}],true);
+        $$("[data-bkguncelle]",d).forEach(btn=>btn.onclick=()=>{
+          const eskiBarkod=btn.dataset.bkguncelle;
+          const u=V.urunler[eskiBarkod]; if(!u) return;
+          dlg("Barkod Güncelle · "+u.ad,`<p>Ürünün gerçek barkodunu okutun veya yazın:</p><label class="f">Yeni Barkod<input id="bkYeniBarkod" type="text" placeholder="Barkod numarası"></label>`,[{t:"Vazgeç"},{t:"Güncelle",c:"primary",f:()=>{
+            const yeni=$("#bkYeniBarkod").value.trim(); if(!yeni){ toast("Barkod boş olamaz!"); return; }
+            if(V.urunler[yeni]){ toast("Bu barkod zaten başka bir ürüne ait!"); return; }
+            // Ürünü yeni barkodla kaydet
+            const eski=V.urunler[eskiBarkod];
+            eski.barkod=yeni; delete eski.aciklama;
+            V.urunler[yeni]=eski; delete V.urunler[eskiBarkod];
+            // Lotları güncelle
+            Object.values(V.lotlar).filter(l=>l.barkod===eskiBarkod).forEach(l=>{ l.barkod=yeni; });
+            // Hareketleri güncelle
+            Object.values(V.hareketler).filter(h=>h.barkod===eskiBarkod).forEach(h=>{ h.barkod=yeni; });
+            kaydet(); toast("✅ "+u.ad+" barkodu güncellendi: "+yeni);
+            d.querySelector(".dialog")?.remove(); d.remove();
+            SAYFA.stok.goster();
+          }}]);
+          setTimeout(()=>$("#bkYeniBarkod").focus(),50);
+        });
+      };
+    } else if(bkBant){ bkBant.remove(); }
     if(!r.length){ $("#stTablo").innerHTML='<div class="empty">Gösterilecek stok yok</div>'; return; }
     const top=r.reduce((t,x)=>t+x.deger,0);
     $("#stTablo").innerHTML=`<div class="tw"><table class="rt stt"><thead><tr><th></th><th>Ürün</th><th>Marka</th><th>Grup</th><th>STT / TETT</th><th class="r">Miktar</th><th>Birim</th><th>Kalan gün</th><th>Nereden</th><th>Not</th><th></th><th class="r">Değer</th><th>Durum</th></tr></thead><tbody>
@@ -3082,7 +3116,7 @@ SAYFA.stok = {
           const sat=`<td>${d==="~"?'<span class="muted">tarihsiz</span>':"<b>"+trTarih(d)+"</b>"}${pt?`<div class="small muted" style="white-space:nowrap">Parti ${esc(pt)}</div>`:""}</td><td class="r"><b>${nf(m,3)}</b>${koliMetin(x.u,m)?'<div class="small" style="font-weight:700;color:#6b5a2e;white-space:nowrap">'+esc(koliMetin(x.u,m))+"</div>":""}${ambalajYaz(x.u,m)}</td><td>${esc(x.u.birim)}</td><td>${d==="~"?'<span class="pill gh">tarih yok</span>':sktPill(d)}</td><td class="small" style="white-space:nowrap">${x.kay&&x.kay[dd]?(k=>`<span class="pill" style="background:${k.startsWith("📦")?"#EAF5F0;color:#1B6B52":k.startsWith("🚚")?"#E6EFF7;color:#1D4F7A":"#F1EEE6;color:#6B5A2E"}">${esc(k)}</span>`)(x.kay[dd]):""}</td><td class="small" style="min-width:110px">${(()=>{ const nt=dd.split("|")[2]||""; const ids=(x.lids&&x.lids[dd]||[]).join(","); return ids?`<button type="button" class="btn sm" data-dnot="${esc(ids)}" style="white-space:normal;text-align:left;max-width:150px;${nt?"font-weight:700":"color:var(--muted)"}">${nt?esc(nt):"＋ not"}</button>`:""; })()}</td><td style="white-space:nowrap">${(()=>{ const ids=(x.lids&&x.lids[dd]||[]).join(","); if(!ids||!(m>0)) return ""; const gec=d!=="~"&&gunFark(d)<0;
             return gec?`<button type="button" class="btn sm danger" data-scik="${esc(ids)}" data-tur="IMHA">İmha</button>`:`<button type="button" class="btn sm" data-scik="${esc(ids)}" data-tur="CIKIS">Çıkış</button> <button type="button" class="btn sm danger" data-scik="${esc(ids)}" data-tur="IMHA">İmha</button>`; })()}</td>`;
           if(j>0) return `<tr class="tik alt" data-b="${esc(x.b)}">${sat}</tr>`;
-          return `<tr class="tik" data-b="${esc(x.b)}"><td${rs} style="width:48px"><img data-g="${esc(x.b)}" alt="" style="width:44px;height:44px;object-fit:contain;background:#fff;border-radius:6px;visibility:hidden"></td><td${rs}><b>${esc(x.u.ad)}</b><div class="small muted">${esc(x.b)}</div>${n>1?`<div class="small">Toplam <b>${nf(x.mik)} ${esc(x.u.birim||"")}</b>${koliMetin(x.u,x.mik)?" ("+esc(koliMetin(x.u,x.mik))+")":""}${(a=>a?` <span style="color:#1d4f7a;font-weight:700">≈ ${nf(x.mik*a.v,2)} ${a.b}</span>`:"")(ambalajMiktar(x.u))}</div>`:""}${x.kn&&Object.keys(x.kn).length?`<div class="small" style="font-weight:700;color:#1d4f7a;margin-top:2px">${Object.entries(x.kn).sort((p,q)=>p[0].localeCompare(q[0],"tr")).map(([a,m])=>esc(a)+": "+nf(m,3)+" "+esc(x.u.birim||"")).join(" · ")}</div>`:""}${alerjenMetin(x.b)?`<div class="small"><span class="pill no">⚠ Alerjenler: ${esc(alerjenMetin(x.b))}</span></div>`:""}</td><td${rs}>${esc(x.u.marka||"")}</td><td${rs} class="m">${esc(x.u.grup||"")}</td>${sat}<td${rs} class="r">${x.deger?tl(x.deger):""}</td><td${rs}>${az?'<span class="pill no">Asgari altı ('+nf(x.u.min)+')</span>':""}${x.bloke?' <span class="pill bad">bloke parti</span>':""}${x.mik<=0?'<span class="pill gh">bitti</span>':""}</td></tr>`; }).join(""); }).join("")}
+          return `<tr class="tik" data-b="${esc(x.b)}"${x.b.startsWith("BK")?' style="background:#fff8e1"':''}><td${rs} style="width:48px"><img data-g="${esc(x.b)}" alt="" style="width:44px;height:44px;object-fit:contain;background:#fff;border-radius:6px;visibility:hidden"></td><td${rs}><b>${esc(x.u.ad)}</b>${x.b.startsWith("BK")?'<span class="pill" style="background:#ff9800;color:#fff;margin-left:6px;font-size:10px">BARKODSUZ</span>':''}<div class="small muted">${esc(x.b)}</div>${n>1?`<div class="small">Toplam <b>${nf(x.mik)} ${esc(x.u.birim||"")}</b>${koliMetin(x.u,x.mik)?" ("+esc(koliMetin(x.u,x.mik))+")":""}${(a=>a?` <span style="color:#1d4f7a;font-weight:700">≈ ${nf(x.mik*a.v,2)} ${a.b}</span>`:"")(ambalajMiktar(x.u))}</div>`:""}${x.kn&&Object.keys(x.kn).length?`<div class="small" style="font-weight:700;color:#1d4f7a;margin-top:2px">${Object.entries(x.kn).sort((p,q)=>p[0].localeCompare(q[0],"tr")).map(([a,m])=>esc(a)+": "+nf(m,3)+" "+esc(x.u.birim||"")).join(" · ")}</div>`:""}${alerjenMetin(x.b)?`<div class="small"><span class="pill no">⚠ Alerjenler: ${esc(alerjenMetin(x.b))}</span></div>`:""}</td><td${rs}>${esc(x.u.marka||"")}</td><td${rs} class="m">${esc(x.u.grup||"")}</td>${sat}<td${rs} class="r">${x.deger?tl(x.deger):""}</td><td${rs}>${az?'<span class="pill no">Asgari altı ('+nf(x.u.min)+')</span>':""}${x.bloke?' <span class="pill bad">bloke parti</span>':""}${x.mik<=0?'<span class="pill gh">bitti</span>':""}</td></tr>`; }).join(""); }).join("")}
       </tbody><tfoot><tr><td colspan="11">Toplam ${r.length} ürün</td><td class="r">${tl(top)}</td><td></td></tr></tfoot></table></div>`;
     $$("#stTablo [data-scik]").forEach(b=>b.onclick=e=>{ e.stopPropagation(); stokCikisDlg(b.dataset.scik.split(","),b.dataset.tur,()=>this.goster()); });
     $$("#stTablo tr[data-b]").forEach(t=>t.onclick=e=>{ if(e.target.closest("[data-dnot],[data-scik]")) return; urunDetay(t.dataset.b, kap==="tum"?null:aktifKres()); });

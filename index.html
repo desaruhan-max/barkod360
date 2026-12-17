@@ -298,6 +298,9 @@ img[data-g],.dlg img{cursor:zoom-in}
 #cfuModal .cfu-form .cfu-aksiyon button { padding:7px 14px; border-radius:4px; border:0; cursor:pointer; font-size:13px; font-weight:600 }
 #cfuModal .cfu-form .cfu-aksiyon .kaydet { background:#1b6b52; color:#fff }
 #cfuModal .cfu-form .cfu-aksiyon .sil { background:#eee; color:#991b1b }
+#cfuModal .cfu-form .alan.miktar-belirgin { grid-column:1 / -1; background:#fffbeb; border:2px solid #f59e0b; border-radius:6px; padding:8px 10px }
+#cfuModal .cfu-form .alan.miktar-belirgin label { color:#92400e; font-size:13px; font-weight:700 }
+#cfuModal .cfu-form .alan.miktar-belirgin input { font-size:22px; font-weight:700; text-align:center; padding:10px; border:2px solid #f59e0b; border-radius:6px; background:#fff }
 #cfuModal .cfu-alt { padding:14px 18px; background:#f8f8f8; border-top:1px solid #ddd; display:flex; gap:10px; justify-content:space-between; align-items:center; flex-wrap:wrap }
 #cfuModal .cfu-alt button { padding:10px 18px; border:0; border-radius:6px; cursor:pointer; font-weight:700; font-size:14px }
 #cfuModal .cfu-alt .topluKaydet { background:#1b6b52; color:#fff }
@@ -7442,18 +7445,42 @@ async function cfuFotoYuklendi(e){
       const img = new Image();
       img.src = item.url;
       await new Promise(function(r,x){ img.onload = r; img.onerror = x; });
-      
+
+      // Resmi makul boyuta küçült (telefon kamerası 4000x3000+ olabilir)
+      var maxBoy = 1280;
+      var w = img.naturalWidth, h = img.naturalHeight;
+      if(w > maxBoy || h > maxBoy){
+        var oran = Math.min(maxBoy / w, maxBoy / h);
+        w = Math.round(w * oran);
+        h = Math.round(h * oran);
+      }
+      var cv = document.createElement("canvas");
+      cv.width = w; cv.height = h;
+      var ctx = cv.getContext("2d");
+      ctx.drawImage(img, 0, 0, w, h);
+      var imgData = ctx.getImageData(0, 0, w, h);
+
       try {
-        const sonuclar = await Barkod.oku(img, false, false);
-        if(sonuclar && sonuclar.length) {
-          item.barkod = sonuclar[0].text;
-          item.format = sonuclar[0].format;
+        // Önce ZXing ile dene
+        var sonuclar = await Barkod.oku(imgData, false, false);
+        // ZXing bulamadıysa ve cihazda BarcodeDetector varsa onu da dene
+        if((!sonuclar || !sonuclar.filter(function(x){return x.isValid!==false}).length) && "BarcodeDetector" in window){
+          try { var yerliSonuc = await Barkod.yerli(cv); if(yerliSonuc && yerliSonuc.length) sonuclar = yerliSonuc; } catch(e){}
+        }
+        // Hâlâ bulamadıysa orijinal boyutla bir daha dene (yakın çekim olabilir)
+        if(!sonuclar || !sonuclar.filter(function(x){return x.isValid!==false}).length){
+          try { sonuclar = await Barkod.oku(img, false, false); } catch(e){}
+        }
+        var gecerli = (sonuclar||[]).filter(function(x){return x.isValid!==false && x.text});
+        if(gecerli.length) {
+          item.barkod = gecerli[0].text;
+          item.format = gecerli[0].format;
           item.urun = urunBul(item.barkod);
           if(item.urun && +item.urun.koliAdet > 1){
             item.miktar = +item.urun.koliAdet;
           }
         }
-      } catch(err){ 
+      } catch(err){
         item.islemHata = "Barkod okunamadı";
       }
     } catch(err){
@@ -7461,6 +7488,11 @@ async function cfuFotoYuklendi(e){
     }
     cfuRender();
     cfuDurum();
+    // Barkod okunmuşsa miktar kutusuna otomatik focus ver
+    if(item.barkod){
+      var miktarEl = document.querySelector('[data-cfu-id="' + item.id + '"][data-field="miktar"]');
+      if(miktarEl){ miktarEl.focus(); miktarEl.select(); }
+    }
   }
   e.target.value = "";
 }
@@ -7514,7 +7546,7 @@ function cfuRender(){
         yeniUrunAlan +
         '<div class="alan"><label>SKT</label><input type="date" data-cfu-id="' + x.id + '" data-field="skt" value="' + esc(x.skt || '') + '" ' + disabled + '></div>' +
         '<div class="alan"><label>Parti No</label><input type="text" data-cfu-id="' + x.id + '" data-field="parti" value="' + esc(x.parti || '') + '" placeholder="LOT numarası" ' + disabled + '></div>' +
-        '<div class="alan"><label>Miktar (' + esc(birim) + ')</label><input type="number" step="any" min="0" data-cfu-id="' + x.id + '" data-field="miktar" value="' + x.miktar + '" ' + disabled + '></div>' +
+        '<div class="alan' + (x.barkod ? ' miktar-belirgin tam' : '') + '"><label>📦 Miktar (' + esc(birim) + ') — kaç adet/kg?</label><input type="number" step="any" min="0" data-cfu-id="' + x.id + '" data-field="miktar" value="' + x.miktar + '" placeholder="Miktarı girin" ' + disabled + '></div>' +
         tedarikAlan +
         (x.islemHata ? '<div class="alan tam" style="color:#991b1b;font-size:12px">⚠ ' + esc(x.islemHata) + '</div>' : '') +
         aksiyonHtml +

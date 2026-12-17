@@ -7798,8 +7798,12 @@ async function cfuKaydet(id){
   
   try {
     var img = new Image();
-    img.src = item.url;
-    await new Promise(function(r){ img.onload = r; });
+    await new Promise(function(r, rej){
+      img.onload = r;
+      img.onerror = function(){ rej(new Error("Resim yüklenemedi")); };
+      img.src = item.url;
+      if(img.complete && img.naturalWidth) r();
+    });
     var c = document.createElement("canvas");
     var maks = 1400;
     var oran = Math.min(1, maks / Math.max(img.width, img.height));
@@ -7880,8 +7884,12 @@ async function cfuKaydet(id){
           for(var efi = 0; efi < item._ekDosyalar.length; efi++){
             try {
               var efImg = new Image();
-              efImg.src = URL.createObjectURL(item._ekDosyalar[efi]);
-              await new Promise(function(r){ efImg.onload = r; });
+              await new Promise(function(r){
+                efImg.onload = r;
+                efImg.onerror = r;
+                efImg.src = URL.createObjectURL(item._ekDosyalar[efi]);
+                if(efImg.complete && efImg.naturalWidth) r();
+              });
               var efCanvas = document.createElement("canvas");
               var efOran = Math.min(1, arsivMaks / Math.max(efImg.width, efImg.height));
               efCanvas.width = Math.round(efImg.width * efOran);

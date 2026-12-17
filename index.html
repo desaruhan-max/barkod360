@@ -7913,7 +7913,8 @@ async function cfuKaydet(id){
 
     cfuRender();
     cfuDurum();
-    toast("✓ Kaydedildi: " + (u.ad || u.barkod));
+    var fotoSayisi = 1 + (item.ekFotolar||[]).length;
+    toast("✓ Kaydedildi: " + (u.ad || u.barkod) + " (" + fotoSayisi + " fotoğraf)");
   } catch(err){
     console.error(err);
     toast("Kayıt hatası: " + err.message, 1);
@@ -7930,10 +7931,11 @@ async function cfuHepsiniKaydet(){
   });
   var eksik = kayitsiz.length - hazir.length;
   
+  var toplamFoto = hazir.reduce(function(t,x){ return t + 1 + (x.ekFotolar||[]).length; }, 0);
   if(eksik > 0){
-    if(!confirm(hazir.length + " kaydedilebilir. " + eksik + " eksik bilgili. Sadece hazır olanlar kaydedilsin mi?")) return;
+    if(!confirm(hazir.length + " ürün (" + toplamFoto + " fotoğraf) kaydedilebilir. " + eksik + " eksik bilgili. Sadece hazır olanlar kaydedilsin mi?")) return;
   } else {
-    if(!confirm(hazir.length + " fotoğraf " + (cfu.hedef === "kabul" ? "Mal Kabul" : "Sayım") + " olarak kaydedilecek. Devam?")) return;
+    if(!confirm(hazir.length + " ürün (" + toplamFoto + " fotoğraf) " + (cfu.hedef === "kabul" ? "Mal Kabul" : "Sayım") + " olarak kaydedilecek. Devam?")) return;
   }
   
   var basarili = 0, hata = 0;

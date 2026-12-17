@@ -6229,7 +6229,19 @@ SAYFA.yedek = {
   setTimeout(()=>Barkod.hazirla().catch(e=>console.warn("zxing",e)),300);
   if(ARTIFACT) setTimeout(()=>YaziOkur.hazirla().catch(e=>console.warn("ocr",e)),2500); // bodruma inmeden önce yazı okuma motoru belleğe alınsın
   // telefon uygulaması (https adresinden açıldıysa): internetsiz açılabilmesi için dosyaları önbelleğe al
-  if(!ARTIFACT && location.protocol==="https:" && "serviceWorker" in navigator){ navigator.serviceWorker.register("sw.js").catch(e=>console.warn("sw",e)); }
+  if(!ARTIFACT && location.protocol==="https:" && "serviceWorker" in navigator){
+    // Eski SW ve cache temizle, sonra yeni SW kaydet
+    navigator.serviceWorker.getRegistrations().then(function(regs){
+      var p = regs.map(function(r){ return r.unregister(); });
+      return Promise.all(p);
+    }).then(function(){
+      return caches.keys();
+    }).then(function(ks){
+      return Promise.all(ks.map(function(k){ return caches.delete(k); }));
+    }).then(function(){
+      navigator.serviceWorker.register("sw.js").catch(function(e){ console.warn("sw",e); });
+    }).catch(function(e){ console.warn("sw temizlik",e); });
+  }
   if(!ARTIFACT && navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(()=>{});
   window.__B360_HAZIR=true;
 })();

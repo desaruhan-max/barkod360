@@ -7787,7 +7787,9 @@ async function cfuSktFotoOku(id, inputEl){
     if(bulundu.length){
       toast("✓ " + bulundu.join(" · "), 0);
     } else {
-      toast("Fotoğrafta tarih/LOT bulunamadı — elle girin", 1);
+      // DEBUG: OCR'ın okuduğu metni göster — sorun tespiti için
+      var ocrMetin = (sonuc.metin||"").trim();
+      dlg("OCR Sonucu (teşhis)", '<p><b>OCR şu metni okudu:</b></p><pre style="white-space:pre-wrap;word-break:break-all;max-height:300px;overflow:auto;background:#f5f5f5;padding:8px;font-size:13px;border-radius:4px">' + esc(ocrMetin || "(boş — hiçbir şey okunamadı)") + '</pre><p class="small muted">Bu metinde tarih varsa ama program bulamadıysa, formatı bana bildirin.</p>', [{t:"Tamam"}]);
     }
   } catch(e){
     console.error("CFU SKT fotoğraf hata:", e);

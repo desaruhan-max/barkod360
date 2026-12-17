@@ -87,11 +87,10 @@ body{font-family:-apple-system,system-ui,sans-serif;background:#f8fafc;color:#1e
 
 <div id="liste"></div>
 
-<div class="arsiv-baslik" id="arsivBaslik" style="display:none">
-  <span>📦 Arşiv</span>
-  <button onclick="arsivGoster()" style="padding:6px 12px;border:1px solid #cbd5e1;border-radius:6px;background:#fff;font-size:13px;cursor:pointer">Göster/Gizle</button>
+<div class="arsiv-baslik" id="arsivBaslik">
+  <span>📦 Arşiv (0 ürün)</span>
 </div>
-<div id="arsivListe" style="display:none"></div>
+<div id="arsivListe"></div>
 <button class="aktar-btn" id="aktarBtn" style="display:none" onclick="disaAktar()">📤 Fotoğrafları Paylaş / Dışa Aktar</button>
 
 <div class="lightbox" id="lb" onclick="lbKapat(event)">
@@ -334,12 +333,11 @@ async function arsivYukle(){
     var baslik = document.getElementById("arsivBaslik");
     var liste = document.getElementById("arsivListe");
     if(!guncel.length){
-      baslik.style.display = "none";
-      liste.style.display = "none";
+      baslik.querySelector("span").textContent = "📦 Arşiv (boş)";
+      liste.innerHTML = '<div style="text-align:center;padding:20px;color:#94a3b8;font-size:14px">Henüz arşivlenmiş ürün yok</div>';
       document.getElementById("aktarBtn").style.display = "none";
       return;
     }
-    baslik.style.display = "flex";
     baslik.querySelector("span").textContent = "📦 Arşiv (" + guncel.length + " ürün)";
     document.getElementById("aktarBtn").style.display = "block";
 
@@ -356,12 +354,9 @@ async function arsivYukle(){
         '</div>'+
       '</div>';
     }).join("");
-  } catch(e){ console.warn("Arşiv yükleme hatası:", e); }
-}
-
-function arsivGoster(){
-  var el = document.getElementById("arsivListe");
-  el.style.display = el.style.display === "none" ? "block" : "none";
+  } catch(e){
+    document.getElementById("arsivListe").innerHTML = '<div style="text-align:center;padding:20px;color:#ef4444;font-size:13px">Arşiv yükleme hatası: '+e.message+'</div>';
+  }
 }
 
 async function arsivSil(id){

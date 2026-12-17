@@ -3543,6 +3543,14 @@ const ARSIV = {
       r.onerror = function(){ rej(r.error); };
     });
   },
+  sil(id){
+    return new Promise(function(res, rej){
+      var t = ARSIV.db.transaction("foto", "readwrite");
+      t.objectStore("foto").delete(id);
+      t.oncomplete = function(){ res(); };
+      t.onerror = function(){ rej(t.error); };
+    });
+  },
   temizle(){
     // 25 günden eski kayıtları siler
     var sinir = new Date();
@@ -7981,12 +7989,25 @@ async function arsivGunAc(tarih){
         (k.parti ? ' · P: ' + esc(k.parti) : '') +
         '</div>' +
         '<div style="font-size:11px;color:#9ca3af;margin-top:2px">' + esc(k.barkod) + '</div>' +
+        '<button onclick="arsivSil(\'' + k.id + '\',\'' + tarih + '\')" style="margin-top:4px;border:1px solid #fca5a5;background:#fef2f2;color:#dc2626;border-radius:4px;padding:2px 8px;font-size:11px;cursor:pointer">🗑 Sil</button>' +
         '</div></div></div>';
     }
     html += '</div>';
     kutu.innerHTML = html;
   } catch(e){
     kutu.innerHTML = "<p style='color:red;padding:8px'>Hata: " + (e.message||e) + "</p>";
+  }
+}
+
+async function arsivSil(id, tarih){
+  if(!confirm("Bu fotoğrafı arşivden silmek istediğinize emin misiniz?")) return;
+  try {
+    await ARSIV.sil(id);
+    toast("✓ Arşivden silindi");
+    arsivGunAc(tarih); // listeyi kapat
+    setTimeout(function(){ arsivGunAc(tarih); }, 100); // tekrar aç — güncel liste
+  } catch(e){
+    toast("Silme hatası: " + (e.message||e), 1);
   }
 }
 

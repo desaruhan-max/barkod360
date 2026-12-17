@@ -7534,8 +7534,12 @@ async function cfuFotoYuklendi(e){
     
     try {
       const img = new Image();
-      img.src = item.url;
-      await new Promise(function(r,x){ img.onload = r; img.onerror = x; });
+      await new Promise(function(r,x){
+        img.onload = r;
+        img.onerror = function(){ x(new Error("Resim yüklenemedi")); };
+        img.src = item.url;
+        if(img.complete && img.naturalWidth) r();
+      });
 
       // Resmi makul boyuta küçült (telefon kamerası 4000x3000+ olabilir)
       var maxBoy = 1280;

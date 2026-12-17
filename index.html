@@ -7516,6 +7516,24 @@ async function cfuFotoYuklendi(e){
       var miktarEl = document.querySelector('[data-cfu-id="' + item.id + '"][data-field="miktar"]');
       if(miktarEl){ miktarEl.focus(); miktarEl.select(); }
     }
+
+    // GS1'den SKT/LOT gelmediyse fotoğraftan OCR ile tarih ve LOT ara
+    if(item.barkod && (!item.skt || !item.parti)){
+      (async function(){
+        try {
+          var ocrImg = new Image(); ocrImg.src = item.url;
+          await new Promise(function(r){ ocrImg.onload = r; });
+          var sonuc = await TarihMotoru.oku(ocrImg, null, function(p, durum){
+            console.log("CFU OCR:", durum);
+          });
+          var degisti = false;
+          if(sonuc.R.skt && !item.skt){ item.skt = sonuc.R.skt; degisti = true; }
+          if(sonuc.R.lot && !item.parti){ item.parti = sonuc.R.lot; degisti = true; }
+          if(degisti){ cfuRender(); console.log("CFU OCR: SKT=" + (item.skt||"-") + " LOT=" + (item.parti||"-")); }
+          else { console.log("CFU OCR: tarih/lot bulunamadı. Metin:", sonuc.metin.slice(0,200)); }
+        } catch(e){ console.log("CFU OCR hata:", e); }
+      })();
+    }
   }
   e.target.value = "";
 }

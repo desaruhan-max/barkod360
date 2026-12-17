@@ -27,8 +27,10 @@ body{font-family:-apple-system,system-ui,sans-serif;background:#f8fafc;color:#1e
 
 .foto-alan{padding:12px 16px}
 .foto-alan label{font-size:13px;color:#64748b;font-weight:600;margin-bottom:6px;display:block}
-.foto-grid{display:flex;gap:8px;flex-wrap:wrap}
-.foto-kutu{width:100px;height:100px;border:2px dashed #cbd5e1;border-radius:8px;display:flex;align-items:center;justify-content:center;cursor:pointer;position:relative;overflow:hidden;background:#f8fafc}
+.foto-grid{display:flex;gap:8px;overflow-x:auto;-webkit-overflow-scrolling:touch;scroll-snap-type:x mandatory;padding-bottom:4px}
+.foto-grid::-webkit-scrollbar{height:3px}
+.foto-grid::-webkit-scrollbar-thumb{background:#cbd5e1;border-radius:3px}
+.foto-kutu{min-width:100px;width:100px;height:100px;scroll-snap-align:start;border:2px dashed #cbd5e1;border-radius:8px;display:flex;align-items:center;justify-content:center;cursor:pointer;position:relative;overflow:hidden;background:#f8fafc}
 .foto-kutu.dolu{border-style:solid;border-color:#059669}
 .foto-kutu img{width:100%;height:100%;object-fit:cover}
 .foto-kutu .etiket{font-size:10px;color:#94a3b8;text-align:center;line-height:1.2}
@@ -55,8 +57,13 @@ body{font-family:-apple-system,system-ui,sans-serif;background:#f8fafc;color:#1e
 .arsiv-kart{background:#fff;margin:8px 16px;border-radius:8px;padding:12px;box-shadow:0 1px 2px rgba(0,0,0,.05);border:1px solid #e2e8f0}
 .arsiv-kart .ust{display:flex;justify-content:space-between;font-size:13px;color:#64748b;margin-bottom:6px}
 .arsiv-kart .miktar-bilgi{font-size:18px;font-weight:700;color:#0f172a}
-.arsiv-kart .fotolar{display:flex;gap:6px;margin-top:8px}
-.arsiv-kart .fotolar img{width:70px;height:70px;object-fit:cover;border-radius:6px;border:1px solid #e2e8f0;cursor:pointer}
+.arsiv-kart .fotolar{display:flex;gap:6px;margin-top:8px;overflow-x:auto;-webkit-overflow-scrolling:touch;padding-bottom:4px}
+.arsiv-kart .fotolar img{min-width:70px;width:70px;height:70px;object-fit:cover;border-radius:6px;border:1px solid #e2e8f0;cursor:pointer}
+
+/* Dışa Aktarma */
+.aktar-btn{display:block;margin:16px auto;padding:14px 24px;font-size:16px;font-weight:700;background:#2563eb;color:#fff;border:none;border-radius:12px;cursor:pointer;width:calc(100% - 32px)}
+.aktar-btn:active{background:#1d4ed8}
+.aktar-btn:disabled{background:#94a3b8;cursor:default}
 
 /* Lightbox */
 .lightbox{display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.9);z-index:999;align-items:center;justify-content:center}
@@ -85,6 +92,7 @@ body{font-family:-apple-system,system-ui,sans-serif;background:#f8fafc;color:#1e
   <button onclick="arsivGoster()" style="padding:6px 12px;border:1px solid #cbd5e1;border-radius:6px;background:#fff;font-size:13px;cursor:pointer">Göster/Gizle</button>
 </div>
 <div id="arsivListe" style="display:none"></div>
+<button class="aktar-btn" id="aktarBtn" style="display:none" onclick="disaAktar()">📤 Fotoğrafları Paylaş / Dışa Aktar</button>
 
 <div class="lightbox" id="lb" onclick="lbKapat(event)">
   <img id="lbImg" src="">
@@ -328,10 +336,12 @@ async function arsivYukle(){
     if(!guncel.length){
       baslik.style.display = "none";
       liste.style.display = "none";
+      document.getElementById("aktarBtn").style.display = "none";
       return;
     }
     baslik.style.display = "flex";
     baslik.querySelector("span").textContent = "📦 Arşiv (" + guncel.length + " ürün)";
+    document.getElementById("aktarBtn").style.display = "block";
 
     liste.innerHTML = guncel.map(function(x){
       var fotolar = [x.foto1, x.foto2, x.foto3].filter(Boolean);
@@ -371,6 +381,64 @@ function lbAc(src){
 function lbKapat(e){
   if(e && e.target && e.target.tagName === "IMG") return;
   document.getElementById("lb").classList.remove("on");
+}
+
+// === Dışa Aktarma ===
+async function disaAktar(){
+  if(!DB.db) return;
+  var hepsi = await dbHepsiniAl();
+  if(!hepsi.length){ toast("Arşivde ürün yok", 1); return; }
+
+  // Fotoğrafları File objelerine çevir
+  var dosyalar = [];
+  for(var i=0; i<hepsi.length; i++){
+    var x = hepsi[i];
+    var etiketler = ["on","barkod","skt"];
+    var fotolar = [x.foto1, x.foto2, x.foto3];
+    for(var j=0; j<3; j++){
+      if(!fotolar[j]) continue;
+      try {
+        var resp = await fetch(fotolar[j]);
+        var blob = await resp.blob();
+        var dosyaAdi = "urun" + x.no + "_" + etiketler[j] + "_" + x.tarih + ".jpg";
+        dosyalar.push(new File([blob], dosyaAdi, {type:"image/jpeg"}));
+      } catch(e){ /* atla */ }
+    }
+  }
+
+  if(!dosyalar.length){ toast("Paylaşılacak fotoğraf yok", 1); return; }
+
+  // Özet metin oluştur
+  var ozet = "SAYIM DEPOSU - " + new Date().toLocaleDateString("tr-TR") + "\n\n";
+  hepsi.forEach(function(x){
+    var fSay = (x.foto1?1:0)+(x.foto2?1:0)+(x.foto3?1:0);
+    ozet += "Ürün #" + x.no + ": " + x.miktar + " " + x.birim + " (" + fSay + " foto) — " + x.tarih + " " + x.saat + "\n";
+  });
+  ozet += "\nToplam: " + hepsi.length + " ürün, " + dosyalar.length + " fotoğraf";
+
+  // Web Share API varsa kullan (telefonda çalışır)
+  if(navigator.canShare && navigator.canShare({files: dosyalar})){
+    try {
+      await navigator.share({
+        title: "Sayım Fotoğrafları",
+        text: ozet,
+        files: dosyalar
+      });
+      toast("✓ Paylaşıldı");
+    } catch(e){
+      if(e.name !== "AbortError") toast("Paylaşım hatası: " + e.message, 1);
+    }
+  } else {
+    // Share desteklenmiyorsa tek tek indir
+    dosyalar.forEach(function(f){
+      var a = document.createElement("a");
+      a.href = URL.createObjectURL(f);
+      a.download = f.name;
+      a.click();
+      URL.revokeObjectURL(a.href);
+    });
+    toast("✓ " + dosyalar.length + " fotoğraf indirildi");
+  }
 }
 
 // === Başlat ===

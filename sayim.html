@@ -12,6 +12,15 @@ body{font-family:-apple-system,system-ui,sans-serif;background:#f8fafc;color:#1e
 .baslik small{color:#94a3b8;font-size:12px}
 .durum{background:#e2e8f0;padding:8px 16px;font-size:13px;color:#475569;text-align:center}
 
+/* Kreş seçimi */
+.kres-sec{padding:16px;display:flex;flex-direction:column;gap:8px}
+.kres-sec label{font-size:14px;font-weight:700;color:#0f172a;text-align:center}
+.kres-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.kres-btn{padding:14px 8px;font-size:14px;font-weight:700;border:2px solid #cbd5e1;border-radius:10px;background:#fff;cursor:pointer;text-align:center;color:#1e293b}
+.kres-btn:active{background:#f1f5f9}
+.kres-btn.secili{border-color:#059669;background:#ecfdf5;color:#059669}
+.kres-degistir{font-size:12px;color:#2563eb;text-decoration:underline;cursor:pointer;text-align:center;padding:4px}
+
 /* Yeni ürün ekleme */
 .ekle-btn{display:block;margin:16px auto;padding:16px 32px;font-size:18px;font-weight:700;background:#059669;color:#fff;border:none;border-radius:12px;cursor:pointer;width:calc(100% - 32px)}
 .ekle-btn:active{background:#047857}
@@ -89,11 +98,23 @@ body{font-family:-apple-system,system-ui,sans-serif;background:#f8fafc;color:#1e
 
 <div class="baslik">
   <h1>📸 Sayım Deposu</h1>
-  <small>Fotoğraf çek · Miktar gir · Sonra BARKOD360'a aktar</small>
+  <small id="baslikAlt">Fotoğraf çek · Miktar gir · Sonra BARKOD360'a aktar</small>
 </div>
-<div class="durum" id="durum">Henüz ürün eklenmedi</div>
 
-<button class="ekle-btn" onclick="urunEkle()">➕ Yeni Ürün Ekle</button>
+<div class="kres-sec" id="kresSec">
+  <label>Hangi kreşin sayımını yapıyorsun?</label>
+  <div class="kres-grid">
+    <button class="kres-btn" onclick="kresSecFn('Bahri Behçet Yıldız')">Bahri Behçet Yıldız</button>
+    <button class="kres-btn" onclick="kresSecFn('Ferdi Zeyrek')">Ferdi Zeyrek</button>
+    <button class="kres-btn" onclick="kresSecFn('Fidan Kalpler')">Fidan Kalpler</button>
+    <button class="kres-btn" onclick="kresSecFn('Saadet Hasan Gülbaran')">Saadet Hasan Gülbaran</button>
+  </div>
+</div>
+
+<div id="sayimAlani" style="display:none">
+  <div class="durum" id="durum">Henüz ürün eklenmedi</div>
+  <button class="ekle-btn" onclick="urunEkle()">➕ Yeni Ürün Ekle</button>
+</div>
 
 <div id="liste"></div>
 
@@ -153,6 +174,40 @@ function dbSil(id){
 // === Durum ===
 var LISTE = []; // Aktif (kaydedilmemiş) ürünler
 var sira = 0;
+var secilenKres = "";
+
+// === Kreş Seçimi ===
+function kresSecFn(isim){
+  secilenKres = isim;
+  document.getElementById("kresSec").innerHTML =
+    '<div style="text-align:center;padding:4px">'+
+      '<span style="font-size:16px;font-weight:700;color:#059669">🏫 '+isim+'</span>'+
+      '<span class="kres-degistir" onclick="kresDegistir()"> (değiştir)</span>'+
+    '</div>';
+  document.getElementById("sayimAlani").style.display = "block";
+  document.getElementById("baslikAlt").textContent = isim + " — Sayım";
+  arsivYukle();
+}
+
+function kresDegistir(){
+  if(LISTE.length > 0){
+    if(!confirm("Kaydedilmemiş ürünler var! Kreş değiştirmek istediğinize emin misiniz?")) return;
+  }
+  secilenKres = "";
+  LISTE = [];
+  sira = 0;
+  document.getElementById("liste").innerHTML = "";
+  document.getElementById("sayimAlani").style.display = "none";
+  document.getElementById("baslikAlt").textContent = "Fotoğraf çek · Miktar gir · Sonra BARKOD360'a aktar";
+  document.getElementById("kresSec").innerHTML =
+    '<label>Hangi kreşin sayımını yapıyorsun?</label>'+
+    '<div class="kres-grid">'+
+      '<button class="kres-btn" onclick="kresSecFn(\'Bahri Behçet Yıldız\')">Bahri Behçet Yıldız</button>'+
+      '<button class="kres-btn" onclick="kresSecFn(\'Ferdi Zeyrek\')">Ferdi Zeyrek</button>'+
+      '<button class="kres-btn" onclick="kresSecFn(\'Fidan Kalpler\')">Fidan Kalpler</button>'+
+      '<button class="kres-btn" onclick="kresSecFn(\'Saadet Hasan Gülbaran\')">Saadet Hasan Gülbaran</button>'+
+    '</div>';
+}
 
 function uid(){ return "s" + Date.now() + "_" + Math.random().toString(36).slice(2,6); }
 
@@ -237,6 +292,7 @@ async function kaydet(itemId){
   var kayit = {
     id: item.id,
     no: item.no,
+    kres: secilenKres,
     tarih: new Date().toISOString().slice(0,10),
     saat: new Date().toLocaleTimeString("tr-TR",{hour:"2-digit",minute:"2-digit"}),
     foto1: item.foto1,
@@ -360,7 +416,7 @@ async function arsivYukle(){
       var fotolar = [x.foto1, x.foto2, x.foto3].filter(Boolean);
       return '<div class="arsiv-kart">'+
         '<div class="ust">'+
-          '<span>Ürün #'+x.no+' · '+x.tarih+' '+x.saat+'</span>'+
+          '<span>'+(x.kres?'🏫 '+x.kres+' · ':'')+'Ürün #'+x.no+' · '+x.tarih+' '+x.saat+'</span>'+
           '<button onclick="arsivSil(\''+x.id+'\')" style="border:none;background:none;color:#ef4444;font-size:12px;cursor:pointer">🗑 Sil</button>'+
         '</div>'+
         '<div class="miktar-bilgi">'+x.miktar+' '+x.birim+'</div>'+
@@ -450,7 +506,8 @@ async function disaAktar(){
       try {
         var resp = await fetch(fotolar[j]);
         var blob = await resp.blob();
-        var dosyaAdi = "urun" + x.no + "_" + etiketler[j] + "_" + x.tarih + ".jpg";
+        var kresKisa = (x.kres||"").replace(/\s+/g,"_").slice(0,15);
+        var dosyaAdi = (kresKisa?kresKisa+"_":"") + "urun" + x.no + "_" + etiketler[j] + "_" + x.tarih + ".jpg";
         dosyalar.push(new File([blob], dosyaAdi, {type:"image/jpeg"}));
       } catch(e){ /* atla */ }
     }
@@ -462,7 +519,7 @@ async function disaAktar(){
   var ozet = "SAYIM DEPOSU - " + new Date().toLocaleDateString("tr-TR") + "\n\n";
   hepsi.forEach(function(x){
     var fSay = (x.foto1?1:0)+(x.foto2?1:0)+(x.foto3?1:0);
-    ozet += "Ürün #" + x.no + ": " + x.miktar + " " + x.birim + " (" + fSay + " foto) — " + x.tarih + " " + x.saat + "\n";
+    ozet += (x.kres?"["+x.kres+"] ":"") + "Ürün #" + x.no + ": " + x.miktar + " " + x.birim + " (" + fSay + " foto) — " + x.tarih + " " + x.saat + "\n";
   });
   ozet += "\nToplam: " + hepsi.length + " ürün, " + dosyalar.length + " fotoğraf";
 

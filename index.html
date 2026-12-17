@@ -7822,15 +7822,15 @@ async function cfuKaydet(id){
     if(typeof kaydet === "function") kaydet();
     if(typeof hesapla === "function") hesapla();
 
-    // Fotoğraf arşivine kaydet
+    // Fotoğraf arşivine kaydet (c canvas'ı zaten 1400px resize edilmiş)
     try {
       if(ARSIV.db){
         var arsivCanvas = document.createElement("canvas");
         var arsivMaks = 800;
-        var arsivOran = Math.min(1, arsivMaks / Math.max(img.width, img.height));
-        arsivCanvas.width = Math.round(img.width * arsivOran);
-        arsivCanvas.height = Math.round(img.height * arsivOran);
-        arsivCanvas.getContext("2d").drawImage(img, 0, 0, arsivCanvas.width, arsivCanvas.height);
+        var arsivOran = Math.min(1, arsivMaks / Math.max(c.width, c.height));
+        arsivCanvas.width = Math.round(c.width * arsivOran);
+        arsivCanvas.height = Math.round(c.height * arsivOran);
+        arsivCanvas.getContext("2d").drawImage(c, 0, 0, arsivCanvas.width, arsivCanvas.height);
         var arsivFoto = arsivCanvas.toDataURL("image/jpeg", 0.55);
 
         await ARSIV.kaydet({

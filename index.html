@@ -7663,7 +7663,7 @@ function cfuRender(){
         '<div class="alan"><label>SKT' + (x.sktOcr ? ' <span style="color:#1b6b52;font-size:10px">📷 OCR</span>' : '') + '</label><input type="date" data-cfu-id="' + x.id + '" data-field="skt" value="' + esc(x.skt || '') + '" ' + disabled + '></div>' +
         '<div class="alan"><label>Parti No' + (x.lotOcr ? ' <span style="color:#1b6b52;font-size:10px">📷 OCR</span>' : '') + '</label><input type="text" data-cfu-id="' + x.id + '" data-field="parti" value="' + esc(x.parti || '') + '" placeholder="LOT numarası" ' + disabled + '></div>' +
         (x.barkod && !x.kaydedildi ? '<div class="alan tam"><button class="cfu-skt-btn" data-cfu-sktfoto="' + x.id + '" style="width:100%;padding:10px;border:2px dashed #2563eb;border-radius:6px;background:#eff6ff;color:#1d4ed8;font-weight:700;font-size:14px;cursor:pointer">📸 SKT / Parti No Fotoğrafı Çek</button><input type="file" data-cfu-sktdosya="' + x.id + '" accept="image/*" capture="environment" style="display:none"></div>' : '') +
-        (!x.kaydedildi ? '<div class="alan tam">' + ((x.ekFotolar||[]).length ? '<div style="display:flex;gap:4px;flex-wrap:wrap;margin-bottom:6px">' + (x.ekFotolar||[]).map(function(ef,ei){ return '<div style="position:relative;width:60px;height:60px"><img src="' + ef + '" style="width:60px;height:60px;object-fit:cover;border-radius:4px;border:1px solid #ddd;cursor:pointer" onclick="resimBuyut(this.src)"><button data-cfu-eksil="' + x.id + '" data-eki="' + ei + '" style="position:absolute;top:-4px;right:-4px;width:18px;height:18px;border-radius:50%;border:0;background:#ef4444;color:#fff;font-size:11px;cursor:pointer;line-height:18px;padding:0">✕</button></div>'; }).join('') + '</div>' : '') + '<button data-cfu-ekfoto="' + x.id + '" style="width:100%;padding:8px;border:2px dashed #7c3aed;border-radius:6px;background:#f5f3ff;color:#6d28d9;font-weight:700;font-size:13px;cursor:pointer">📸 Ek Fotoğraf Ekle (' + (x.ekFotolar||[]).length + ')</button><input type="file" data-cfu-ekdosya="' + x.id + '" accept="image/*" capture="environment" style="display:none"></div>' : '') +
+        (!x.kaydedildi ? '<div class="alan tam">' + ((x._ekDosyalar||[]).length ? '<div style="display:flex;gap:4px;flex-wrap:wrap;margin-bottom:6px">' + (x._ekDosyalar||[]).map(function(ef,ei){ return '<div style="position:relative;width:60px;height:60px"><img src="' + URL.createObjectURL(ef) + '" style="width:60px;height:60px;object-fit:cover;border-radius:4px;border:1px solid #ddd;cursor:pointer" onclick="resimBuyut(this.src)"><button data-cfu-eksil="' + x.id + '" data-eki="' + ei + '" style="position:absolute;top:-4px;right:-4px;width:18px;height:18px;border-radius:50%;border:0;background:#ef4444;color:#fff;font-size:11px;cursor:pointer;line-height:18px;padding:0">✕</button></div>'; }).join('') + '</div>' : '') + '<button data-cfu-ekfoto="' + x.id + '" style="width:100%;padding:8px;border:2px dashed #7c3aed;border-radius:6px;background:#f5f3ff;color:#6d28d9;font-weight:700;font-size:13px;cursor:pointer">📸 Ek Fotoğraf Ekle (' + (x._ekDosyalar||[]).length + ')</button><input type="file" data-cfu-ekdosya="' + x.id + '" accept="image/*" capture="environment" style="display:none"></div>' : '') +
         '<div class="alan' + (x.barkod ? ' miktar-belirgin tam' : '') + '"><label>📦 Miktar (' + esc(birim) + ') — kaç adet/kg?</label><input type="number" step="any" min="0" data-cfu-id="' + x.id + '" data-field="miktar" value="' + x.miktar + '" placeholder="Miktarı girin" ' + disabled + '></div>' +
         tedarikAlan +
         (x.islemHata ? '<div class="alan tam" style="color:#991b1b;font-size:12px">⚠ ' + esc(x.islemHata) + '</div>' : '') +
@@ -7719,10 +7719,9 @@ function cfuRender(){
       if(!file) return;
       var item = window._cfu.liste.find(function(x){ return x.id === id; });
       if(!item) return;
-      item.ekFotolar = item.ekFotolar || [];
-      item.ekFotolar.push(URL.createObjectURL(file));
       item._ekDosyalar = item._ekDosyalar || [];
       item._ekDosyalar.push(file);
+      this.value = "";
       cfuRender();
     });
   });
@@ -7733,9 +7732,8 @@ function cfuRender(){
       var id = this.dataset.cfuEksil;
       var idx = parseInt(this.dataset.eki);
       var item = window._cfu.liste.find(function(x){ return x.id === id; });
-      if(!item) return;
-      if(item.ekFotolar && item.ekFotolar[idx]){ URL.revokeObjectURL(item.ekFotolar[idx]); item.ekFotolar.splice(idx,1); }
-      if(item._ekDosyalar) item._ekDosyalar.splice(idx,1);
+      if(!item || !item._ekDosyalar) return;
+      item._ekDosyalar.splice(idx, 1);
       cfuRender();
     });
   });
@@ -7913,7 +7911,7 @@ async function cfuKaydet(id){
 
     cfuRender();
     cfuDurum();
-    var fotoSayisi = 1 + (item.ekFotolar||[]).length;
+    var fotoSayisi = 1 + (item._ekDosyalar||[]).length;
     toast("✓ Kaydedildi: " + (u.ad || u.barkod) + " (" + fotoSayisi + " fotoğraf)");
   } catch(err){
     console.error(err);
@@ -7931,7 +7929,7 @@ async function cfuHepsiniKaydet(){
   });
   var eksik = kayitsiz.length - hazir.length;
   
-  var toplamFoto = hazir.reduce(function(t,x){ return t + 1 + (x.ekFotolar||[]).length; }, 0);
+  var toplamFoto = hazir.reduce(function(t,x){ return t + 1 + (x._ekDosyalar||[]).length; }, 0);
   if(eksik > 0){
     if(!confirm(hazir.length + " ürün (" + toplamFoto + " fotoğraf) kaydedilebilir. " + eksik + " eksik bilgili. Sadece hazır olanlar kaydedilsin mi?")) return;
   } else {

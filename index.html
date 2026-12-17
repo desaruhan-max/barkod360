@@ -7663,6 +7663,7 @@ function cfuRender(){
         '<div class="alan"><label>SKT' + (x.sktOcr ? ' <span style="color:#1b6b52;font-size:10px">📷 OCR</span>' : '') + '</label><input type="date" data-cfu-id="' + x.id + '" data-field="skt" value="' + esc(x.skt || '') + '" ' + disabled + '></div>' +
         '<div class="alan"><label>Parti No' + (x.lotOcr ? ' <span style="color:#1b6b52;font-size:10px">📷 OCR</span>' : '') + '</label><input type="text" data-cfu-id="' + x.id + '" data-field="parti" value="' + esc(x.parti || '') + '" placeholder="LOT numarası" ' + disabled + '></div>' +
         (x.barkod && !x.kaydedildi ? '<div class="alan tam"><button class="cfu-skt-btn" data-cfu-sktfoto="' + x.id + '" style="width:100%;padding:10px;border:2px dashed #2563eb;border-radius:6px;background:#eff6ff;color:#1d4ed8;font-weight:700;font-size:14px;cursor:pointer">📸 SKT / Parti No Fotoğrafı Çek</button><input type="file" data-cfu-sktdosya="' + x.id + '" accept="image/*" capture="environment" style="display:none"></div>' : '') +
+        (!x.kaydedildi ? '<div class="alan tam">' + ((x.ekFotolar||[]).length ? '<div style="display:flex;gap:4px;flex-wrap:wrap;margin-bottom:6px">' + (x.ekFotolar||[]).map(function(ef,ei){ return '<div style="position:relative;width:60px;height:60px"><img src="' + ef + '" style="width:60px;height:60px;object-fit:cover;border-radius:4px;border:1px solid #ddd;cursor:pointer" onclick="resimBuyut(this.src)"><button data-cfu-eksil="' + x.id + '" data-eki="' + ei + '" style="position:absolute;top:-4px;right:-4px;width:18px;height:18px;border-radius:50%;border:0;background:#ef4444;color:#fff;font-size:11px;cursor:pointer;line-height:18px;padding:0">✕</button></div>'; }).join('') + '</div>' : '') + '<button data-cfu-ekfoto="' + x.id + '" style="width:100%;padding:8px;border:2px dashed #7c3aed;border-radius:6px;background:#f5f3ff;color:#6d28d9;font-weight:700;font-size:13px;cursor:pointer">📸 Ek Fotoğraf Ekle (' + (x.ekFotolar||[]).length + ')</button><input type="file" data-cfu-ekdosya="' + x.id + '" accept="image/*" capture="environment" style="display:none"></div>' : '') +
         '<div class="alan' + (x.barkod ? ' miktar-belirgin tam' : '') + '"><label>📦 Miktar (' + esc(birim) + ') — kaç adet/kg?</label><input type="number" step="any" min="0" data-cfu-id="' + x.id + '" data-field="miktar" value="' + x.miktar + '" placeholder="Miktarı girin" ' + disabled + '></div>' +
         tedarikAlan +
         (x.islemHata ? '<div class="alan tam" style="color:#991b1b;font-size:12px">⚠ ' + esc(x.islemHata) + '</div>' : '') +
@@ -7703,6 +7704,40 @@ function cfuRender(){
   });
   alan.querySelectorAll("[data-cfu-sktdosya]").forEach(function(el){
     el.addEventListener("change", function(){ cfuSktFotoOku(this.dataset.cfuSktdosya, this); });
+  });
+  // Ek fotoğraf ekle butonu
+  alan.querySelectorAll("[data-cfu-ekfoto]").forEach(function(el){
+    el.addEventListener("click", function(){
+      var dosyaInput = alan.querySelector('[data-cfu-ekdosya="' + this.dataset.cfuEkfoto + '"]');
+      if(dosyaInput) dosyaInput.click();
+    });
+  });
+  alan.querySelectorAll("[data-cfu-ekdosya]").forEach(function(el){
+    el.addEventListener("change", function(){
+      var id = this.dataset.cfuEkdosya;
+      var file = this.files && this.files[0];
+      if(!file) return;
+      var item = window._cfu.liste.find(function(x){ return x.id === id; });
+      if(!item) return;
+      item.ekFotolar = item.ekFotolar || [];
+      item.ekFotolar.push(URL.createObjectURL(file));
+      item._ekDosyalar = item._ekDosyalar || [];
+      item._ekDosyalar.push(file);
+      cfuRender();
+    });
+  });
+  // Ek fotoğraf sil
+  alan.querySelectorAll("[data-cfu-eksil]").forEach(function(el){
+    el.addEventListener("click", function(e){
+      e.stopPropagation();
+      var id = this.dataset.cfuEksil;
+      var idx = parseInt(this.dataset.eki);
+      var item = window._cfu.liste.find(function(x){ return x.id === id; });
+      if(!item) return;
+      if(item.ekFotolar && item.ekFotolar[idx]){ URL.revokeObjectURL(item.ekFotolar[idx]); item.ekFotolar.splice(idx,1); }
+      if(item._ekDosyalar) item._ekDosyalar.splice(idx,1);
+      cfuRender();
+    });
   });
 }
 
@@ -7841,6 +7876,25 @@ async function cfuKaydet(id){
         arsivCanvas.getContext("2d").drawImage(c, 0, 0, arsivCanvas.width, arsivCanvas.height);
         var arsivFoto = arsivCanvas.toDataURL("image/jpeg", 0.55);
 
+        // Ek fotoğrafları da küçültüp topla
+        var ekFotolar = [];
+        if(item._ekDosyalar && item._ekDosyalar.length){
+          for(var efi = 0; efi < item._ekDosyalar.length; efi++){
+            try {
+              var efImg = new Image();
+              efImg.src = URL.createObjectURL(item._ekDosyalar[efi]);
+              await new Promise(function(r){ efImg.onload = r; });
+              var efCanvas = document.createElement("canvas");
+              var efOran = Math.min(1, arsivMaks / Math.max(efImg.width, efImg.height));
+              efCanvas.width = Math.round(efImg.width * efOran);
+              efCanvas.height = Math.round(efImg.height * efOran);
+              efCanvas.getContext("2d").drawImage(efImg, 0, 0, efCanvas.width, efCanvas.height);
+              ekFotolar.push(efCanvas.toDataURL("image/jpeg", 0.55));
+              URL.revokeObjectURL(efImg.src);
+            } catch(efe){}
+          }
+        }
+
         await ARSIV.kaydet({
           id: uid("a"),
           tarih: bugunStr,
@@ -7851,7 +7905,8 @@ async function cfuKaydet(id){
           birim: u.birim || "adet",
           skt: item.skt || "",
           parti: item.parti || "",
-          foto: arsivFoto
+          foto: arsivFoto,
+          ekFotolar: ekFotolar
         });
       }
     } catch(arsivErr){ console.warn("Arşiv kayıt hatası:", arsivErr); }
@@ -7977,9 +8032,17 @@ async function arsivGunAc(tarih){
     for(var i = 0; i < liste.length; i++){
       var k = liste[i];
       var kresKisa = ({"Bahri Behçet Yıldız":"BBY","Ferdi Zeyrek":"FZ","Fidan Kalpler":"FK","Saadet Hasan Gülbaran":"SHG"})[k.kres] || (k.kres||"").substring(0,6);
+      var ekFotoHtml = '';
+      if(k.ekFotolar && k.ekFotolar.length){
+        ekFotoHtml = '<div style="display:flex;gap:4px;margin-top:4px">';
+        for(var ef = 0; ef < k.ekFotolar.length; ef++){
+          ekFotoHtml += '<img src="' + k.ekFotolar[ef] + '" onclick="resimBuyut(this.src)" style="width:50px;height:50px;object-fit:cover;border-radius:4px;cursor:pointer;border:1px solid #ddd">';
+        }
+        ekFotoHtml += '</div>';
+      }
       html += '<div style="border:1px solid #e5e7eb;border-radius:8px;overflow:hidden">' +
         '<div style="display:flex;gap:8px;padding:8px">' +
-        '<img src="' + (k.foto||'') + '" onclick="resimBuyut(this.src)" style="width:80px;height:80px;object-fit:cover;border-radius:6px;cursor:pointer;flex-shrink:0">' +
+        '<div style="flex-shrink:0"><img src="' + (k.foto||'') + '" onclick="resimBuyut(this.src)" style="width:80px;height:80px;object-fit:cover;border-radius:6px;cursor:pointer">' + ekFotoHtml + '</div>' +
         '<div style="flex:1;min-width:0">' +
         '<div style="font-weight:700;font-size:14px;margin-bottom:2px">' + esc(k.urunAd) + '</div>' +
         '<div style="font-size:12px;color:#6b7280">' +

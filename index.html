@@ -7484,7 +7484,7 @@ function cfuAc(hedef){
   }
   window._cfu.hedef = hedef;
   window._cfu.liste = [];
-  document.getElementById("cfuHedefBaslik").textContent = hedef === "kabul" ? "→ Mal Kabul" : "→ Aktif Sayım (" + aktifKres() + ")";
+  document.getElementById("cfuHedefBaslik").textContent = hedef === "kabul" ? "→ Mal Kabul" : "📸 Hızlı Sayım — " + aktifKres();
   document.getElementById("cfuModal").classList.add("on");
   cfuRender();
   cfuDurum();
@@ -7516,8 +7516,13 @@ function cfuDurum(){
   const toplam = cfu.liste.length;
   const okunan = cfu.liste.filter(x => x.barkod).length;
   const kaydedilen = cfu.liste.filter(x => x.kaydedildi).length;
-  document.getElementById("cfuDurum").textContent = toplam === 0 ? "Fotoğraf seçmediniz" : (toplam + " fotoğraf · " + okunan + " barkod okundu · " + kaydedilen + " kaydedildi");
-  document.getElementById("cfuAltDurum").textContent = toplam === 0 ? "" : ("Kayıtsız: " + (toplam - kaydedilen));
+  if(cfu.hedef === "sayim"){
+    document.getElementById("cfuDurum").textContent = toplam === 0 ? "Fotoğraf çekmediniz" : (toplam + " ürün · " + kaydedilen + " arşivlendi");
+    document.getElementById("cfuAltDurum").textContent = toplam === 0 ? "" : ("Bekleyen: " + (toplam - kaydedilen));
+  } else {
+    document.getElementById("cfuDurum").textContent = toplam === 0 ? "Fotoğraf seçmediniz" : (toplam + " fotoğraf · " + okunan + " barkod okundu · " + kaydedilen + " kaydedildi");
+    document.getElementById("cfuAltDurum").textContent = toplam === 0 ? "" : ("Kayıtsız: " + (toplam - kaydedilen));
+  }
 }
 
 async function cfuFotoYuklendi(e){
@@ -7535,6 +7540,7 @@ async function cfuFotoYuklendi(e){
       skt: "",
       parti: "",
       miktar: 1,
+      birim: "adet",
       kaydedildi: false,
       islemHata: "",
       yeniUrunAd: "",
@@ -7629,6 +7635,55 @@ async function cfuFotoYuklendi(e){
   e.target.value = "";
 }
 
+function cfuSayimKart(x){
+  var disabled = x.kaydedildi ? 'disabled' : '';
+  var sinif = x.kaydedildi ? 'kaydedildi' : 'ok';
+  var rozet = x.kaydedildi ? '<span class="cfu-rozet ok">✓ Arşivlendi</span>' :
+    (x.barkod ? '<span class="cfu-rozet ok">Barkod okundu</span>' : '<span class="cfu-rozet" style="background:#e5e7eb;color:#6b7280">📷</span>');
+
+  var barkodSatir = x.barkod ? '<div class="alan"><label>Barkod ' + rozet + '</label><input type="text" value="' + esc(x.barkod) + '" readonly style="font-family:monospace;font-weight:700;background:#f0fdf4"></div>' :
+    '<div style="padding:4px 8px">' + rozet + ' <span style="color:#9ca3af;font-size:12px">Barkod fotoğraftan sonra okunacak</span></div>';
+
+  var birimler = ["kg","lt","adet","paket","koli"];
+  var birimOpt = birimler.map(function(b){ return '<option value="'+b+'"'+(x.birim===b?' selected':'')+'>'+b+'</option>'; }).join('');
+
+  var ekFotoHtml = '';
+  if(!x.kaydedildi){
+    var ekler = x._ekDosyalar || [];
+    ekFotoHtml = '<div class="alan tam">';
+    if(ekler.length){
+      ekFotoHtml += '<div style="display:flex;gap:4px;flex-wrap:wrap;margin-bottom:6px">';
+      for(var i=0;i<ekler.length;i++){
+        ekFotoHtml += '<div style="position:relative;width:60px;height:60px"><img src="'+URL.createObjectURL(ekler[i])+'" style="width:60px;height:60px;object-fit:cover;border-radius:4px;border:1px solid #ddd;cursor:pointer" onclick="resimBuyut(this.src)"><button data-cfu-eksil="'+x.id+'" data-eki="'+i+'" style="position:absolute;top:-4px;right:-4px;width:18px;height:18px;border-radius:50%;border:0;background:#ef4444;color:#fff;font-size:11px;cursor:pointer;line-height:18px;padding:0">✕</button></div>';
+      }
+      ekFotoHtml += '</div>';
+    }
+    ekFotoHtml += '<button data-cfu-ekfoto="'+x.id+'" style="width:100%;padding:10px;border:2px dashed #7c3aed;border-radius:6px;background:#f5f3ff;color:#6d28d9;font-weight:700;font-size:14px;cursor:pointer">📸 Ek Fotoğraf Ekle ('+ekler.length+'/2)</button>';
+    ekFotoHtml += '<input type="file" data-cfu-ekdosya="'+x.id+'" accept="image/*" capture="environment" style="display:none">';
+    ekFotoHtml += '</div>';
+  }
+
+  var aksiyonHtml = x.kaydedildi ?
+    '<div class="cfu-aksiyon"><span style="color:#1b6b52;font-weight:700;font-size:14px">✓ Arşivlendi</span></div>' :
+    '<div class="cfu-aksiyon"><button class="sil" data-cfu-sil="'+x.id+'">× Sil</button><button class="kaydet" data-cfu-kaydet="'+x.id+'" style="background:#059669;font-size:15px">✓ Arşivle</button></div>';
+
+  return '<div class="cfu-kart '+sinif+'" data-id="'+x.id+'">'+
+    '<img src="'+x.url+'" data-cfu-foto="'+x.url+'" alt="">'+
+    '<div class="cfu-form">'+
+      barkodSatir+
+      '<div class="alan miktar-belirgin tam"><label>📦 Miktar + Birim</label>'+
+        '<div style="display:flex;gap:8px;align-items:center">'+
+          '<input type="number" step="any" min="0" data-cfu-id="'+x.id+'" data-field="miktar" value="'+x.miktar+'" placeholder="Miktar" style="flex:1;font-size:20px;padding:14px;font-weight:700" '+disabled+'>'+
+          '<select data-cfu-id="'+x.id+'" data-field="birim" style="width:85px;padding:14px 6px;font-size:17px;font-weight:700;border-radius:8px;border:2px solid #d97706;background:#fffbeb" '+disabled+'>'+birimOpt+'</select>'+
+        '</div>'+
+      '</div>'+
+      ekFotoHtml+
+      aksiyonHtml+
+    '</div>'+
+  '</div>';
+}
+
+
 function cfuRender(){
   const alan = document.getElementById("cfuListe");
   const liste = window._cfu.liste;
@@ -7638,9 +7693,13 @@ function cfuRender(){
   }
   
   const hedef = window._cfu.hedef;
+  const sayimMod = (hedef === "sayim");
   const tedarikList = (V.ayar && V.ayar.tedarikciler) || [];
-  
+
   alan.innerHTML = liste.map(function(x){
+    // Sayım modunda basit kart
+    if(sayimMod) return cfuSayimKart(x);
+
     var sinif = "", rozet = "";
     if(x.kaydedildi){ sinif = "kaydedildi"; rozet = '<span class="cfu-rozet ok">✓ Kaydedildi</span>'; }
     else if(x.barkod && x.urun){ sinif = "ok"; rozet = '<span class="cfu-rozet ok">Ürün kayıtlı</span>'; }
@@ -7815,7 +7874,8 @@ async function cfuKaydet(id){
   var item = cfu.liste.find(function(x){ return x.id === id; });
   if(!item) return;
   if(item.kaydedildi){ toast("Bu zaten kaydedildi",1); return; }
-  if(!item.barkod){ toast("Önce barkod girin",1); return; }
+  var sayimMod = (cfu.hedef === "sayim");
+  if(!sayimMod && !item.barkod){ toast("Önce barkod girin",1); return; }
   if(!item.miktar || +item.miktar <= 0){ toast("Miktar > 0 olmalı",1); return; }
   
   try {
@@ -7832,8 +7892,73 @@ async function cfuKaydet(id){
     c.width = Math.round(img.width * oran);
     c.height = Math.round(img.height * oran);
     c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+
+    // === SAYIM MODU: Sadece arşivle, lot/hareket oluşturma ===
+    if(sayimMod){
+      try {
+        if(ARSIV.db){
+          var arsivMaks = 800;
+          var arsivOran2 = Math.min(1, arsivMaks / Math.max(c.width, c.height));
+          var ac = document.createElement("canvas");
+          ac.width = Math.round(c.width * arsivOran2);
+          ac.height = Math.round(c.height * arsivOran2);
+          ac.getContext("2d").drawImage(c, 0, 0, ac.width, ac.height);
+          var arsivFoto2 = ac.toDataURL("image/jpeg", 0.55);
+
+          var ekFotolar2 = [];
+          if(item._ekDosyalar && item._ekDosyalar.length){
+            for(var efi2 = 0; efi2 < item._ekDosyalar.length; efi2++){
+              try {
+                var efImg2 = new Image();
+                await new Promise(function(r2){
+                  efImg2.onload = r2;
+                  efImg2.onerror = r2;
+                  efImg2.src = URL.createObjectURL(item._ekDosyalar[efi2]);
+                  if(efImg2.complete && efImg2.naturalWidth) r2();
+                });
+                var efc = document.createElement("canvas");
+                var efOran2 = Math.min(1, arsivMaks / Math.max(efImg2.width, efImg2.height));
+                efc.width = Math.round(efImg2.width * efOran2);
+                efc.height = Math.round(efImg2.height * efOran2);
+                efc.getContext("2d").drawImage(efImg2, 0, 0, efc.width, efc.height);
+                ekFotolar2.push(efc.toDataURL("image/jpeg", 0.55));
+                URL.revokeObjectURL(efImg2.src);
+              } catch(efe2){}
+            }
+          }
+
+          var sayim = V.aktifSayim;
+          var kres2 = sayim ? sayim.kres : aktifKres();
+          var kaydedilenSayisi = cfu.liste.filter(function(z){ return z.kaydedildi; }).length;
+          var urunEtiket = item.barkod ? (item.urun ? item.urun.ad : item.barkod) : ("Ürün #" + (kaydedilenSayisi + 1));
+
+          await ARSIV.kaydet({
+            id: uid("a"),
+            tarih: new Date().toISOString().slice(0,10),
+            kres: kres2,
+            barkod: item.barkod || "",
+            urunAd: urunEtiket,
+            miktar: +item.miktar,
+            birim: item.birim || "adet",
+            skt: "",
+            parti: "",
+            foto: arsivFoto2,
+            ekFotolar: ekFotolar2
+          });
+        }
+      } catch(arsivErr2){ console.warn("Arşiv hatası:", arsivErr2); }
+
+      item.kaydedildi = true;
+      cfuRender();
+      cfuDurum();
+      var fotoSayisi2 = 1 + (item._ekDosyalar||[]).length;
+      toast("✓ Arşivlendi: " + (item.barkod || "Ürün") + " (" + fotoSayisi2 + " fotoğraf, " + item.miktar + " " + (item.birim||"adet") + ")");
+      return;
+    }
+
+    // === MAL KABUL MODU: Eski davranış ===
     var fotoId = await fotoKaydet(c);
-    
+
     var u = item.urun;
     if(!u){
       var yeniAd = (item.yeniUrunAd || "").trim();
@@ -7954,16 +8079,19 @@ async function cfuHepsiniKaydet(){
   var kayitsiz = cfu.liste.filter(function(x){ return !x.kaydedildi; });
   if(!kayitsiz.length){ toast("Kaydedilecek yok",1); return; }
   
-  var hazir = kayitsiz.filter(function(x){ 
-    return x.barkod && +x.miktar > 0 && (x.urun || (x.yeniUrunAd||'').trim()); 
+  var sayimMod = (cfu.hedef === "sayim");
+  var hazir = kayitsiz.filter(function(x){
+    if(sayimMod) return +x.miktar > 0;
+    return x.barkod && +x.miktar > 0 && (x.urun || (x.yeniUrunAd||'').trim());
   });
   var eksik = kayitsiz.length - hazir.length;
-  
+
   var toplamFoto = hazir.reduce(function(t,x){ return t + 1 + (x._ekDosyalar||[]).length; }, 0);
+  var hedefAd = sayimMod ? "Arşiv" : (cfu.hedef === "kabul" ? "Mal Kabul" : "Sayım");
   if(eksik > 0){
-    if(!confirm(hazir.length + " ürün (" + toplamFoto + " fotoğraf) kaydedilebilir. " + eksik + " eksik bilgili. Sadece hazır olanlar kaydedilsin mi?")) return;
+    if(!confirm(hazir.length + " ürün (" + toplamFoto + " fotoğraf) " + hedefAd + " olarak kaydedilebilir. " + eksik + " eksik bilgili. Devam?")) return;
   } else {
-    if(!confirm(hazir.length + " ürün (" + toplamFoto + " fotoğraf) " + (cfu.hedef === "kabul" ? "Mal Kabul" : "Sayım") + " olarak kaydedilecek. Devam?")) return;
+    if(!confirm(hazir.length + " ürün (" + toplamFoto + " fotoğraf) " + hedefAd + " olarak kaydedilecek. Devam?")) return;
   }
   
   var basarili = 0, hata = 0;

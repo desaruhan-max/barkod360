@@ -7571,14 +7571,17 @@ async function cfuFotoYuklendi(e){
       cv.width = w; cv.height = h;
       var ctx = cv.getContext("2d");
       ctx.drawImage(img, 0, 0, w, h);
-      var imgData = ctx.getImageData(0, 0, w, h);
+      var imgData = (window._cfu.hedef === "sayim") ? null : ctx.getImageData(0, 0, w, h);
 
       try {
         var sonuclar = null, gecerli = [];
+        var _sayimMod = (window._cfu.hedef === "sayim");
         // 1) Cihazın kendi BarcodeDetector'ı (Android Chrome'da en güvenilir)
         if("BarcodeDetector" in window){
           try { sonuclar = await Barkod.yerli(cv); gecerli = (sonuclar||[]).filter(function(x){return x.text}); } catch(e){ console.log("CFU yerli hata:",e); }
         }
+        // Sayım modunda: sadece yerli tarama yeter, ZXing ağır taramaları atla
+        if(!_sayimMod){
         // 2) ZXing WASM — küçültülmüş ImageData
         if(!gecerli.length){
           try { sonuclar = await Barkod.oku(imgData, false, false); gecerli = (sonuclar||[]).filter(function(x){return x.isValid!==false && x.text}); } catch(e){ console.log("CFU zxing-id hata:",e); }
@@ -7594,6 +7597,7 @@ async function cfuFotoYuklendi(e){
         if(!gecerli.length){
           try { sonuclar = await Barkod.oku(img, false, false); gecerli = (sonuclar||[]).filter(function(x){return x.isValid!==false && x.text}); } catch(e){ console.log("CFU zxing-orig hata:",e); }
         }
+        } // _sayimMod kapanış
         if(gecerli.length) {
           var ham = gecerli[0].text;
           var fmt = gecerli[0].format;

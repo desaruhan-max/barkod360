@@ -7767,8 +7767,12 @@ async function cfuSktFotoOku(id, inputEl){
 
   try {
     var img = new Image();
-    img.src = URL.createObjectURL(file);
-    await new Promise(function(r){ img.onload = r; });
+    await new Promise(function(r, x){
+      img.onload = r;
+      img.onerror = function(){ x(new Error("Resim yüklenemedi")); };
+      img.src = URL.createObjectURL(file);
+      if(img.complete && img.naturalWidth) r();
+    });
 
     var sonuc = await TarihMotoru.oku(img, null, function(p, durum){
       if(btn) btn.textContent = "⏳ " + durum;

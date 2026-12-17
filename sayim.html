@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>📸 Sayım Deposu</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,system-ui,sans-serif;background:#f8fafc;color:#1e293b;padding-bottom:80px}
+.baslik{background:#0f172a;color:#fff;padding:14px 16px;text-align:center;position:sticky;top:0;z-index:100}
+.baslik h1{font-size:18px;font-weight:700}
+.baslik small{color:#94a3b8;font-size:12px}
+.durum{background:#e2e8f0;padding:8px 16px;font-size:13px;color:#475569;text-align:center}
+
+/* Yeni ürün ekleme */
+.ekle-btn{display:block;margin:16px auto;padding:16px 32px;font-size:18px;font-weight:700;background:#059669;color:#fff;border:none;border-radius:12px;cursor:pointer;width:calc(100% - 32px)}
+.ekle-btn:active{background:#047857}
+
+/* Ürün kartı */
+.kart{background:#fff;margin:12px 16px;border-radius:12px;box-shadow:0 1px 3px rgba(0,0,0,.1);overflow:hidden;border:2px solid #e2e8f0}
+.kart.kaydedildi{border-color:#86efac;background:#f0fdf4}
+.kart-baslik{padding:12px 16px;background:#f1f5f9;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #e2e8f0}
+.kart-baslik .no{font-weight:700;font-size:16px;color:#0f172a}
+.kart-baslik .rozet{font-size:11px;padding:3px 8px;border-radius:99px;font-weight:600}
+.rozet.bekliyor{background:#fef3c7;color:#92400e}
+.rozet.tamam{background:#d1fae5;color:#065f46}
+
+.foto-alan{padding:12px 16px}
+.foto-alan label{font-size:13px;color:#64748b;font-weight:600;margin-bottom:6px;display:block}
+.foto-grid{display:flex;gap:8px;flex-wrap:wrap}
+.foto-kutu{width:100px;height:100px;border:2px dashed #cbd5e1;border-radius:8px;display:flex;align-items:center;justify-content:center;cursor:pointer;position:relative;overflow:hidden;background:#f8fafc}
+.foto-kutu.dolu{border-style:solid;border-color:#059669}
+.foto-kutu img{width:100%;height:100%;object-fit:cover}
+.foto-kutu .etiket{font-size:10px;color:#94a3b8;text-align:center;line-height:1.2}
+.foto-kutu .ikon{font-size:28px;display:block}
+.foto-kutu input[type=file]{display:none}
+.foto-sil{position:absolute;top:-2px;right:-2px;width:22px;height:22px;border-radius:50%;background:#ef4444;color:#fff;border:none;font-size:12px;cursor:pointer;z-index:2;line-height:22px;text-align:center}
+
+.miktar-alan{padding:12px 16px;display:flex;gap:10px;align-items:end}
+.miktar-alan .grup{flex:1}
+.miktar-alan label{font-size:13px;color:#64748b;font-weight:600;margin-bottom:4px;display:block}
+.miktar-alan input[type=number]{width:100%;padding:14px 10px;font-size:22px;font-weight:700;border:2px solid #fbbf24;border-radius:8px;background:#fffbeb;text-align:center}
+.miktar-alan select{padding:14px 8px;font-size:17px;font-weight:700;border:2px solid #d97706;border-radius:8px;background:#fffbeb;width:90px}
+
+.kart-aksiyon{padding:12px 16px;display:flex;gap:8px;border-top:1px solid #e2e8f0}
+.btn{padding:12px 16px;border:none;border-radius:8px;font-size:14px;font-weight:700;cursor:pointer;flex:1;text-align:center}
+.btn-kaydet{background:#059669;color:#fff}
+.btn-kaydet:active{background:#047857}
+.btn-sil{background:#fee2e2;color:#dc2626}
+.btn-sil:active{background:#fecaca}
+.btn-disabled{background:#e2e8f0;color:#94a3b8;cursor:default}
+
+/* Arşiv */
+.arsiv-baslik{padding:16px;font-size:16px;font-weight:700;color:#0f172a;border-top:3px solid #e2e8f0;margin-top:16px;display:flex;justify-content:space-between;align-items:center}
+.arsiv-kart{background:#fff;margin:8px 16px;border-radius:8px;padding:12px;box-shadow:0 1px 2px rgba(0,0,0,.05);border:1px solid #e2e8f0}
+.arsiv-kart .ust{display:flex;justify-content:space-between;font-size:13px;color:#64748b;margin-bottom:6px}
+.arsiv-kart .miktar-bilgi{font-size:18px;font-weight:700;color:#0f172a}
+.arsiv-kart .fotolar{display:flex;gap:6px;margin-top:8px}
+.arsiv-kart .fotolar img{width:70px;height:70px;object-fit:cover;border-radius:6px;border:1px solid #e2e8f0;cursor:pointer}
+
+/* Lightbox */
+.lightbox{display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.9);z-index:999;align-items:center;justify-content:center}
+.lightbox.on{display:flex}
+.lightbox img{max-width:95%;max-height:90%;object-fit:contain}
+
+/* Toast */
+.toast{position:fixed;bottom:90px;left:50%;transform:translateX(-50%);background:#1e293b;color:#fff;padding:10px 20px;border-radius:99px;font-size:14px;font-weight:600;z-index:200;display:none;white-space:nowrap;box-shadow:0 4px 12px rgba(0,0,0,.3)}
+.toast.on{display:block}
+</style>
+</head>
+<body>
+
+<div class="baslik">
+  <h1>📸 Sayım Deposu</h1>
+  <small>Fotoğraf çek · Miktar gir · Sonra BARKOD360'a aktar</small>
+</div>
+<div class="durum" id="durum">Henüz ürün eklenmedi</div>
+
+<button class="ekle-btn" onclick="urunEkle()">➕ Yeni Ürün Ekle</button>
+
+<div id="liste"></div>
+
+<div class="arsiv-baslik" id="arsivBaslik" style="display:none">
+  <span>📦 Arşiv</span>
+  <button onclick="arsivGoster()" style="padding:6px 12px;border:1px solid #cbd5e1;border-radius:6px;background:#fff;font-size:13px;cursor:pointer">Göster/Gizle</button>
+</div>
+<div id="arsivListe" style="display:none"></div>
+
+<div class="lightbox" id="lb" onclick="lbKapat(event)">
+  <img id="lbImg" src="">
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// === IndexedDB ===
+var DB = { db: null };
+function dbAc(){
+  return new Promise(function(res, rej){
+    var r = indexedDB.open("sayimDeposu", 1);
+    r.onupgradeneeded = function(){ r.result.createObjectStore("urunler", {keyPath:"id"}); };
+    r.onsuccess = function(){ DB.db = r.result; res(); };
+    r.onerror = function(){ rej(r.error); };
+  });
+}
+function dbKaydet(item){
+  return new Promise(function(res, rej){
+    var tx = DB.db.transaction("urunler","readwrite");
+    tx.objectStore("urunler").put(item);
+    tx.oncomplete = res;
+    tx.onerror = function(){ rej(tx.error); };
+  });
+}
+function dbHepsiniAl(){
+  return new Promise(function(res, rej){
+    var tx = DB.db.transaction("urunler","readonly");
+    var r = tx.objectStore("urunler").getAll();
+    r.onsuccess = function(){ res(r.result || []); };
+    r.onerror = function(){ rej(r.error); };
+  });
+}
+function dbSil(id){
+  return new Promise(function(res, rej){
+    var tx = DB.db.transaction("urunler","readwrite");
+    tx.objectStore("urunler").delete(id);
+    tx.oncomplete = res;
+    tx.onerror = function(){ rej(tx.error); };
+  });
+}
+
+// === Durum ===
+var LISTE = []; // Aktif (kaydedilmemiş) ürünler
+var sira = 0;
+
+function uid(){ return "s" + Date.now() + "_" + Math.random().toString(36).slice(2,6); }
+
+function toast(msg, hata){
+  var el = document.getElementById("toast");
+  el.textContent = msg;
+  el.style.background = hata ? "#dc2626" : "#1e293b";
+  el.classList.add("on");
+  setTimeout(function(){ el.classList.remove("on"); }, 2500);
+}
+
+// === Ürün Ekleme ===
+function urunEkle(){
+  sira++;
+  LISTE.push({
+    id: uid(),
+    no: sira,
+    foto1: null, // dataURL
+    foto2: null,
+    foto3: null,
+    miktar: "",
+    birim: "adet",
+    kaydedildi: false
+  });
+  render();
+}
+
+// === Fotoğraf İşlemleri ===
+function fotoSec(itemId, fotoNo){
+  var input = document.createElement("input");
+  input.type = "file";
+  input.accept = "image/*";
+  input.setAttribute("capture", "environment");
+  input.onchange = function(){
+    var file = input.files && input.files[0];
+    if(!file) return;
+    kucult(file, function(dataUrl){
+      var item = LISTE.find(function(x){ return x.id === itemId; });
+      if(!item) return;
+      item["foto" + fotoNo] = dataUrl;
+      render();
+    });
+  };
+  input.click();
+}
+
+function kucult(file, cb){
+  var img = new Image();
+  img.onload = function(){
+    var maks = 900;
+    var w = img.width, h = img.height;
+    if(w > maks || h > maks){
+      var oran = Math.min(maks/w, maks/h);
+      w = Math.round(w*oran);
+      h = Math.round(h*oran);
+    }
+    var c = document.createElement("canvas");
+    c.width = w; c.height = h;
+    c.getContext("2d").drawImage(img, 0, 0, w, h);
+    cb(c.toDataURL("image/jpeg", 0.6));
+    URL.revokeObjectURL(img.src);
+  };
+  img.onerror = function(){ toast("Resim açılamadı", 1); URL.revokeObjectURL(img.src); };
+  img.src = URL.createObjectURL(file);
+  if(img.complete && img.naturalWidth) img.onload();
+}
+
+function fotoSil(itemId, fotoNo){
+  var item = LISTE.find(function(x){ return x.id === itemId; });
+  if(!item) return;
+  item["foto" + fotoNo] = null;
+  render();
+}
+
+// === Kaydetme ===
+async function kaydet(itemId){
+  var item = LISTE.find(function(x){ return x.id === itemId; });
+  if(!item) return;
+  if(!item.foto1 && !item.foto2 && !item.foto3){ toast("En az 1 fotoğraf çekin", 1); return; }
+  if(!item.miktar || +item.miktar <= 0){ toast("Miktar girin", 1); return; }
+
+  var kayit = {
+    id: item.id,
+    no: item.no,
+    tarih: new Date().toISOString().slice(0,10),
+    saat: new Date().toLocaleTimeString("tr-TR",{hour:"2-digit",minute:"2-digit"}),
+    foto1: item.foto1,
+    foto2: item.foto2,
+    foto3: item.foto3,
+    miktar: +item.miktar,
+    birim: item.birim,
+    ts: Date.now()
+  };
+
+  try {
+    await dbKaydet(kayit);
+    item.kaydedildi = true;
+    LISTE = LISTE.filter(function(x){ return !x.kaydedildi; });
+    render();
+    arsivYukle();
+    toast("✓ Arşivlendi: Ürün #" + item.no + " (" + item.miktar + " " + item.birim + ")");
+  } catch(e){
+    toast("Kayıt hatası: " + e.message, 1);
+  }
+}
+
+function urunSil(itemId){
+  LISTE = LISTE.filter(function(x){ return x.id !== itemId; });
+  render();
+}
+
+// === Render ===
+function render(){
+  var el = document.getElementById("liste");
+  if(!LISTE.length){
+    el.innerHTML = "";
+    document.getElementById("durum").textContent = "Henüz ürün eklenmedi";
+    return;
+  }
+  document.getElementById("durum").textContent = LISTE.length + " ürün hazırlanıyor";
+
+  el.innerHTML = LISTE.map(function(x){
+    var fotoSayisi = (x.foto1?1:0) + (x.foto2?1:0) + (x.foto3?1:0);
+
+    function fotoKutu(no, etiket, ikon){
+      var foto = x["foto"+no];
+      if(foto){
+        return '<div class="foto-kutu dolu" onclick="lbAc(this.querySelector(\'img\').src)">'+
+          '<img src="'+foto+'">'+
+          '<button class="foto-sil" onclick="event.stopPropagation();fotoSil(\''+x.id+'\','+no+')">✕</button>'+
+        '</div>';
+      }
+      return '<div class="foto-kutu" onclick="fotoSec(\''+x.id+'\','+no+')">'+
+        '<div><span class="ikon">'+ikon+'</span><span class="etiket">'+etiket+'</span></div>'+
+      '</div>';
+    }
+
+    return '<div class="kart">'+
+      '<div class="kart-baslik">'+
+        '<span class="no">Ürün #'+x.no+'</span>'+
+        '<span class="rozet '+(fotoSayisi>0?'tamam':'bekliyor')+'">'+fotoSayisi+'/3 fotoğraf</span>'+
+      '</div>'+
+      '<div class="foto-alan">'+
+        '<label>Fotoğraflar (ön yüz · barkod · SKT)</label>'+
+        '<div class="foto-grid">'+
+          fotoKutu(1, "Ön Yüz", "📦")+
+          fotoKutu(2, "Barkod", "📊")+
+          fotoKutu(3, "SKT/LOT", "📅")+
+        '</div>'+
+      '</div>'+
+      '<div class="miktar-alan">'+
+        '<div class="grup"><label>📦 Miktar</label>'+
+          '<input type="number" step="any" min="0" value="'+(x.miktar||"")+'" placeholder="0" onchange="miktarDeg(\''+x.id+'\',this.value)">'+
+        '</div>'+
+        '<div><label>Birim</label>'+
+          '<select onchange="birimDeg(\''+x.id+'\',this.value)">'+
+            ["kg","lt","adet","paket","koli"].map(function(b){ return '<option value="'+b+'"'+(x.birim===b?' selected':'')+'>'+b+'</option>'; }).join('')+
+          '</select>'+
+        '</div>'+
+      '</div>'+
+      '<div class="kart-aksiyon">'+
+        '<button class="btn btn-sil" onclick="urunSil(\''+x.id+'\')">× Sil</button>'+
+        '<button class="btn btn-kaydet" onclick="kaydet(\''+x.id+'\')">✓ Arşivle</button>'+
+      '</div>'+
+    '</div>';
+  }).join("");
+}
+
+function miktarDeg(id, val){
+  var item = LISTE.find(function(x){ return x.id === id; });
+  if(item) item.miktar = val;
+}
+function birimDeg(id, val){
+  var item = LISTE.find(function(x){ return x.id === id; });
+  if(item) item.birim = val;
+}
+
+// === Arşiv ===
+async function arsivYukle(){
+  if(!DB.db) return;
+  try {
+    var hepsi = await dbHepsiniAl();
+    // 25 günden eskilerini sil
+    var simdi = Date.now();
+    var sinir = 25 * 24 * 60 * 60 * 1000;
+    var eskiler = hepsi.filter(function(x){ return (simdi - x.ts) > sinir; });
+    for(var i=0; i<eskiler.length; i++){
+      await dbSil(eskiler[i].id);
+    }
+    var guncel = hepsi.filter(function(x){ return (simdi - x.ts) <= sinir; });
+    guncel.sort(function(a,b){ return b.ts - a.ts; });
+
+    var baslik = document.getElementById("arsivBaslik");
+    var liste = document.getElementById("arsivListe");
+    if(!guncel.length){
+      baslik.style.display = "none";
+      liste.style.display = "none";
+      return;
+    }
+    baslik.style.display = "flex";
+    baslik.querySelector("span").textContent = "📦 Arşiv (" + guncel.length + " ürün)";
+
+    liste.innerHTML = guncel.map(function(x){
+      var fotolar = [x.foto1, x.foto2, x.foto3].filter(Boolean);
+      return '<div class="arsiv-kart">'+
+        '<div class="ust">'+
+          '<span>Ürün #'+x.no+' · '+x.tarih+' '+x.saat+'</span>'+
+          '<button onclick="arsivSil(\''+x.id+'\')" style="border:none;background:none;color:#ef4444;font-size:12px;cursor:pointer">🗑 Sil</button>'+
+        '</div>'+
+        '<div class="miktar-bilgi">'+x.miktar+' '+x.birim+'</div>'+
+        '<div class="fotolar">'+
+          fotolar.map(function(f){ return '<img src="'+f+'" onclick="lbAc(this.src)">'; }).join('')+
+        '</div>'+
+      '</div>';
+    }).join("");
+  } catch(e){ console.warn("Arşiv yükleme hatası:", e); }
+}
+
+function arsivGoster(){
+  var el = document.getElementById("arsivListe");
+  el.style.display = el.style.display === "none" ? "block" : "none";
+}
+
+async function arsivSil(id){
+  if(!confirm("Bu ürünü arşivden silmek istediğinize emin misiniz?")) return;
+  try {
+    await dbSil(id);
+    arsivYukle();
+    toast("Arşivden silindi");
+  } catch(e){ toast("Silme hatası", 1); }
+}
+
+// === Lightbox ===
+function lbAc(src){
+  document.getElementById("lbImg").src = src;
+  document.getElementById("lb").classList.add("on");
+}
+function lbKapat(e){
+  if(e && e.target && e.target.tagName === "IMG") return;
+  document.getElementById("lb").classList.remove("on");
+}
+
+// === Başlat ===
+dbAc().then(function(){
+  arsivYukle();
+}).catch(function(e){
+  toast("Veritabanı açılamadı: " + e.message, 1);
+});
+</script>
+</body>
+</html>

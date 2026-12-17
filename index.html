@@ -7482,12 +7482,23 @@ async function cfuFotoYuklendi(e){
           try { sonuclar = await Barkod.oku(img, false, false); gecerli = (sonuclar||[]).filter(function(x){return x.isValid!==false && x.text}); } catch(e){ console.log("CFU zxing-orig hata:",e); }
         }
         if(gecerli.length) {
-          item.barkod = gecerli[0].text;
-          item.format = gecerli[0].format;
+          var ham = gecerli[0].text;
+          var fmt = gecerli[0].format;
+          var coz = barkodCoz(ham, fmt);
+          // GS1 barkodsa GTIN'i al, değilse ham metni kullan
+          item.barkod = coz.gtin || ham;
+          item.format = fmt;
+          // SKT ve Parti No varsa otomatik doldur
+          if(coz.skt && !item.skt) item.skt = coz.skt;
+          if(coz.lot && !item.parti) item.parti = coz.lot;
           item.urun = urunBul(item.barkod);
           if(item.urun && +item.urun.koliAdet > 1){
             item.miktar = +item.urun.koliAdet;
           }
+          // GS1'den net ağırlık geldiyse miktara yaz
+          if(coz.net && coz.net > 0) item.miktar = coz.net;
+          // GS1'den adet geldiyse (AI 37)
+          if(coz.adetAI && coz.adetAI > 0) item.miktar = coz.adetAI;
         } else {
           console.log("CFU: Hiçbir motorla barkod bulunamadı. Resim:",w+"x"+h);
         }

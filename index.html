@@ -7461,17 +7461,26 @@ async function cfuFotoYuklendi(e){
       var imgData = ctx.getImageData(0, 0, w, h);
 
       try {
-        // Önce ZXing ile dene
-        var sonuclar = await Barkod.oku(imgData, false, false);
-        // ZXing bulamadıysa ve cihazda BarcodeDetector varsa onu da dene
-        if((!sonuclar || !sonuclar.filter(function(x){return x.isValid!==false}).length) && "BarcodeDetector" in window){
-          try { var yerliSonuc = await Barkod.yerli(cv); if(yerliSonuc && yerliSonuc.length) sonuclar = yerliSonuc; } catch(e){}
+        var sonuclar = null, gecerli = [];
+        // 1) Cihazın kendi BarcodeDetector'ı (Android Chrome'da en güvenilir)
+        if("BarcodeDetector" in window){
+          try { sonuclar = await Barkod.yerli(cv); gecerli = (sonuclar||[]).filter(function(x){return x.text}); } catch(e){ console.log("CFU yerli hata:",e); }
         }
-        // Hâlâ bulamadıysa orijinal boyutla bir daha dene (yakın çekim olabilir)
-        if(!sonuclar || !sonuclar.filter(function(x){return x.isValid!==false}).length){
-          try { sonuclar = await Barkod.oku(img, false, false); } catch(e){}
+        // 2) ZXing WASM — küçültülmüş ImageData
+        if(!gecerli.length){
+          try { sonuclar = await Barkod.oku(imgData, false, false); gecerli = (sonuclar||[]).filter(function(x){return x.isValid!==false && x.text}); } catch(e){ console.log("CFU zxing-id hata:",e); }
         }
-        var gecerli = (sonuclar||[]).filter(function(x){return x.isValid!==false && x.text});
+        // 3) ZXing WASM — canvas'tan JPEG blob
+        if(!gecerli.length){
+          try {
+            var blob = await new Promise(function(res){ cv.toBlob(res, "image/jpeg", 0.92); });
+            if(blob){ sonuclar = await Barkod.oku(blob, false, false); gecerli = (sonuclar||[]).filter(function(x){return x.isValid!==false && x.text}); }
+          } catch(e){ console.log("CFU zxing-blob hata:",e); }
+        }
+        // 4) Son çare: orijinal boyut Image ile
+        if(!gecerli.length){
+          try { sonuclar = await Barkod.oku(img, false, false); gecerli = (sonuclar||[]).filter(function(x){return x.isValid!==false && x.text}); } catch(e){ console.log("CFU zxing-orig hata:",e); }
+        }
         if(gecerli.length) {
           item.barkod = gecerli[0].text;
           item.format = gecerli[0].format;
@@ -7479,9 +7488,12 @@ async function cfuFotoYuklendi(e){
           if(item.urun && +item.urun.koliAdet > 1){
             item.miktar = +item.urun.koliAdet;
           }
+        } else {
+          console.log("CFU: Hiçbir motorla barkod bulunamadı. Resim:",w+"x"+h);
         }
       } catch(err){
-        item.islemHata = "Barkod okunamadı";
+        item.islemHata = "Barkod okunamadı: " + (err.message||err);
+        console.error("CFU genel hata:", err);
       }
     } catch(err){
       item.islemHata = "Resim açılamadı";

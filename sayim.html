@@ -518,13 +518,42 @@ function arsivGaleriAc(id){
   });
 }
 
+// === dataURL'den senkron Blob ===
+function dataURLtoBlob(dataURL){
+  var parts = dataURL.split(",");
+  var mime = parts[0].match(/:(.*?);/)[1];
+  var bin = atob(parts[1]);
+  var arr = new Uint8Array(bin.length);
+  for(var i=0; i<bin.length; i++) arr[i] = bin.charCodeAt(i);
+  return new Blob([arr], {type: mime});
+}
+
+// === Fotoğrafları telefona indir ===
+function fotolariIndir(dosyalar){
+  var indirilen = 0;
+  dosyalar.forEach(function(f){
+    try {
+      var url = URL.createObjectURL(f);
+      var a = document.createElement("a");
+      a.href = url;
+      a.download = f.name;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(function(){ URL.revokeObjectURL(url); }, 1000);
+      indirilen++;
+    } catch(e){}
+  });
+  return indirilen;
+}
+
 // === Dışa Aktarma ===
 async function disaAktar(){
   if(!DB.db) return;
   var hepsi = await dbHepsiniAl();
   if(!hepsi.length){ toast("Arşivde ürün yok", 1); return; }
 
-  // Fotoğrafları File objelerine çevir
+  // Fotoğrafları senkron olarak File objelerine çevir (fetch yok!)
   var dosyalar = [];
   for(var i=0; i<hepsi.length; i++){
     var x = hepsi[i];
@@ -533,8 +562,7 @@ async function disaAktar(){
     for(var j=0; j<3; j++){
       if(!fotolar[j]) continue;
       try {
-        var resp = await fetch(fotolar[j]);
-        var blob = await resp.blob();
+        var blob = dataURLtoBlob(fotolar[j]);
         var kresKisa = (x.kres||"").replace(/\s+/g,"_").slice(0,15);
         var dosyaAdi = (kresKisa?kresKisa+"_":"") + "urun" + x.no + "_" + etiketler[j] + "_" + x.tarih + ".jpg";
         dosyalar.push(new File([blob], dosyaAdi, {type:"image/jpeg"}));
@@ -544,7 +572,7 @@ async function disaAktar(){
 
   if(!dosyalar.length){ toast("Paylaşılacak fotoğraf yok", 1); return; }
 
-  // Özet metin oluştur
+  // Özet metin
   var ozet = "SAYIM DEPOSU - " + new Date().toLocaleDateString("tr-TR") + "\n\n";
   hepsi.forEach(function(x){
     var fSay = (x.foto1?1:0)+(x.foto2?1:0)+(x.foto3?1:0);
@@ -552,34 +580,45 @@ async function disaAktar(){
   });
   ozet += "\nToplam: " + hepsi.length + " ürün, " + dosyalar.length + " fotoğraf";
 
-  // Önce sadece metin paylaş, sonra fotoğrafları
-  if(navigator.share){
+  // Paylaşım dene, olmazsa indir
+  var paylasOk = false;
+  if(navigator.share && navigator.canShare){
     try {
-      // Önce fotoğraflarla dene
-      if(navigator.canShare && navigator.canShare({files: dosyalar.slice(0,1)})){
-        // 5'erli gruplar halinde paylaş (çok dosya olunca hata verebilir)
-        var grup = 10;
-        for(var g=0; g<dosyalar.length; g+=grup){
-          var parca = dosyalar.slice(g, g+grup);
-          var baslik = g===0 ? ozet : "(devam " + (g/grup+1) + ")";
-          await navigator.share({
-            title: "Sayım Fotoğrafları",
-            text: baslik,
-            files: parca
-          });
+      var test = {files: [dosyalar[0]]};
+      if(navigator.canShare(test)){
+        await navigator.share({
+          title: "Sayım Fotoğrafları",
+          text: ozet,
+          files: dosyalar.slice(0, 10)
+        });
+        paylasOk = true;
+        if(dosyalar.length > 10){
+          toast("İlk 10 fotoğraf paylaşıldı. Tekrar basarak devamını gönderin.");
+        } else {
+          toast("✓ " + dosyalar.length + " fotoğraf paylaşıldı");
         }
-        toast("✓ Paylaşıldı: " + dosyalar.length + " fotoğraf");
-      } else {
-        // Dosya paylaşımı desteklenmiyorsa sadece metin
-        await navigator.share({ title: "Sayım Deposu", text: ozet });
-        toast("Metin paylaşıldı. Fotoğrafları galeriden gönderin.");
       }
     } catch(e){
-      if(e.name !== "AbortError") toast("Paylaşım hatası: " + e.message, 1);
+      if(e.name === "AbortError") return;
+      // Paylaşım hata verdi — indirmeye düş
+      paylasOk = false;
     }
-  } else {
-    alert(ozet);
-    toast("Paylaşım bu tarayıcıda desteklenmiyor");
+  }
+
+  if(!paylasOk){
+    // Fotoğrafları telefona indir
+    var n = fotolariIndir(dosyalar);
+    if(n > 0){
+      toast("✓ " + n + " fotoğraf İndirilenler klasörüne kaydedildi. Oradan WhatsApp vb. ile gönderin.");
+    } else {
+      // Son çare: sadece metin paylaş
+      try {
+        await navigator.share({ title: "Sayım Deposu", text: ozet });
+        toast("Metin paylaşıldı. Fotoğrafları galeriden gönderin.");
+      } catch(e2){
+        alert(ozet);
+      }
+    }
   }
 }
 

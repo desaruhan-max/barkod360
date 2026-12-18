@@ -92,6 +92,11 @@ body{font-family:-apple-system,system-ui,sans-serif;background:#f8fafc;color:#1e
 /* Toast */
 .toast{position:fixed;bottom:90px;left:50%;transform:translateX(-50%);background:#1e293b;color:#fff;padding:10px 20px;border-radius:99px;font-size:14px;font-weight:600;z-index:200;display:none;white-space:nowrap;box-shadow:0 4px 12px rgba(0,0,0,.3)}
 .toast.on{display:block}
+
+.ad{display:block;padding:10px 12px;color:#184358;font-size:14px;font-weight:600}
+.ad input{width:100%;padding:11px;border:1px solid #99b9c8;border-radius:9px;font-size:16px;margin-top:5px}
+.ad button,.durumBtn{border:0;border-radius:8px;background:#e0f2fe;color:#075985;padding:10px;margin:5px 0;font-weight:600}
+.durumBtn.ok{background:#dcfce7;color:#166534}
 </style>
 </head>
 <body>
@@ -116,14 +121,14 @@ body{font-family:-apple-system,system-ui,sans-serif;background:#f8fafc;color:#1e
   <button class="ekle-btn" onclick="urunEkle()">➕ Yeni Ürün Ekle</button>
 </div>
 
-<div id="liste"></div>
+<datalist id="adlar"></datalist><div id="liste"></div>
 
 <div class="arsiv-baslik" id="arsivBaslik">
   <span>📦 Arşiv (0 ürün)</span>
 </div>
-<div id="arsivListe"></div>
-<button class="aktar-btn" id="aktarBtn" style="display:none" onclick="disaAktar()">📤 Fotoğrafları Paylaş / Dışa Aktar</button>
+<button class="aktar-btn" id="aktarBtn" style="display:none" onclick="disaAktar()">📤 Fotoğrafları Paylaş / ZIP İndir</button>
 
+<div id="arsivListe"></div>
 <div class="galeri" id="galeri">
   <div class="galeri-ust">
     <span class="bilgi" id="galeriBilgi"></span>
@@ -244,6 +249,56 @@ function toast(msg, hata){
 }
 
 // === Ürün Ekleme ===
+function adListesi(rows){
+  const names=new Map();
+  for(const x of rows){
+    const ad=(x.ad||'').trim().replace(/\s+/g,' ');
+    if(ad) names.set(ad.toLocaleLowerCase('tr-TR'),ad);
+  }
+  return [...names.values()].sort((a,b)=>a.localeCompare(b,'tr'));
+}
+function adKutusu(x,arsiv){
+  const label=document.createElement('label');
+  label.className='ad';
+  label.textContent='Ürün adı';
+  const input=document.createElement('input');
+  input.maxLength=48;
+  input.placeholder='Örn. Kakao';
+  input.setAttribute('list','adlar');
+  input.setAttribute('value',x.ad||'');
+  input.dataset.key=x.id;
+  input.autocomplete='off';
+  input.setAttribute(arsiv?'onchange':'oninput',arsiv?'alanKaydet(this.dataset.key, "ad", this.value.trim())':'taslakAd(this)');
+  label.append(input);
+  return label.outerHTML;
+}
+function taslakAd(input){
+  const row=LISTE.find(x=>x.id===input.dataset.key);
+  if(row){row.ad=input.value;durumKaydet();}
+}
+function alanKaydet(id,alan,value){
+  const tx=DB.db.transaction('urunler','readwrite');
+  const store=tx.objectStore('urunler');
+  const req=store.get(id);
+  req.onsuccess=()=>{
+    const row=req.result;
+    if(row){row[alan]=value;store.put(row);}
+  };
+  tx.oncomplete=()=>{
+    if(alan==='ad'){
+      toast('Ürün adı kaydedildi');
+      dbHepsiniAl().then(oneriYenile);
+    }else arsivYukle();
+  };
+  tx.onabort=()=>toast('Değişiklik kaydedilemedi',1);
+}
+function oneriYenile(rows){
+  document.getElementById('adlar').replaceChildren(...adListesi(rows).map(n=>new Option(n,n)));
+}
+function isaret(btn){
+  const durum=btn.dataset.ok!=='1';
+  if(confirm(durum?'Bu ürünün fotoğraflarını bilgisayarda kontrol ettiniz mi?':'Aktarım işareti kaldırılsın mı?')) alanKaydet(btn.dataset.key,'aktarildi',durum);
+}
 function urunEkle(){
   sira++;
   LISTE.push({
@@ -319,6 +374,7 @@ async function kaydet(itemId){
   var kayit = {
     id: item.id,
     no: item.no,
+    ad:(item.ad||"").trim(),
     kres: secilenKres,
     tarih: new Date().toISOString().slice(0,10),
     saat: new Date().toLocaleTimeString("tr-TR",{hour:"2-digit",minute:"2-digit"}),
@@ -380,6 +436,7 @@ function render(){
         '<span class="no">Ürün #'+x.no+'</span>'+
         '<span class="rozet '+(fotoSayisi>0?'tamam':'bekliyor')+'">'+fotoSayisi+'/3 fotoğraf</span>'+
       '</div>'+
+      adKutusu(x,false)+
       '<div class="foto-alan">'+
         '<label>Fotoğraflar (ön yüz · barkod · SKT)</label>'+
         '<div class="foto-grid">'+
@@ -428,26 +485,30 @@ async function arsivYukle(){
       await dbSil(eskiler[i].id);
     }
     var guncel = hepsi.filter(function(x){ return (simdi - x.ts) <= sinir; });
+    guncel.forEach((x,i)=>x.klasor=String(i+1).padStart(4,"0"));
     guncel.sort(function(a,b){ return b.ts - a.ts; });
 
     var baslik = document.getElementById("arsivBaslik");
     var liste = document.getElementById("arsivListe");
+    oneriYenile(guncel);
     if(!guncel.length){
       baslik.querySelector("span").textContent = "📦 Arşiv (boş)";
       liste.innerHTML = '<div style="text-align:center;padding:20px;color:#94a3b8;font-size:14px">Henüz arşivlenmiş ürün yok</div>';
       document.getElementById("aktarBtn").style.display = "none";
       return;
     }
-    baslik.querySelector("span").textContent = "📦 Arşiv (" + guncel.length + " ürün)";
+    baslik.querySelector("span").textContent = "📦 Arşiv (" + guncel.length + " ürün · " + guncel.filter(x=>!x.aktarildi).length + " bekliyor)";
     document.getElementById("aktarBtn").style.display = "block";
 
     liste.innerHTML = guncel.map(function(x){
       var fotolar = [x.foto1, x.foto2, x.foto3].filter(Boolean);
       return '<div class="arsiv-kart">'+
         '<div class="ust">'+
-          '<span>'+(x.kres?'🏫 '+x.kres+' · ':'')+'Ürün #'+x.no+' · '+x.tarih+' '+x.saat+'</span>'+
+          '<span>'+(x.kres?'🏫 '+x.kres+' · ':'')+'Ürün #'+x.no+' · Klasör '+x.klasor+' · '+x.tarih+' '+x.saat+'</span>'+
           '<button onclick="arsivSil(\''+x.id+'\')" style="border:none;background:none;color:#ef4444;font-size:12px;cursor:pointer">🗑 Sil</button>'+
         '</div>'+
+        adKutusu(x,true)+
+        '<button class="durumBtn '+(x.aktarildi?'ok':'')+'" data-key="'+x.id+'" data-ok="'+(x.aktarildi?1:0)+'" onclick="isaret(this)">'+(x.aktarildi?'✓ Aktarıldı · Geri al':'Aktarılmadı · Aktarıldı olarak işaretle')+'</button>'+
         '<div class="miktar-bilgi">'+x.miktar+' '+x.birim+'</div>'+
         '<div class="fotolar" onclick="arsivGaleriAc(\''+x.id+'\')">'+
           fotolar.map(function(f){ return '<img src="'+f+'">'; }).join('')+
@@ -528,98 +589,135 @@ function dataURLtoBlob(dataURL){
   return new Blob([arr], {type: mime});
 }
 
-// === Fotoğrafları telefona indir ===
-function fotolariIndir(dosyalar){
-  var indirilen = 0;
-  dosyalar.forEach(function(f){
-    try {
-      var url = URL.createObjectURL(f);
-      var a = document.createElement("a");
-      a.href = url;
-      a.download = f.name;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      setTimeout(function(){ URL.revokeObjectURL(url); }, 1000);
-      indirilen++;
-    } catch(e){}
+// JPEG dosyalarını çevrimdışı, sıkıştırmadan ZIP içine koy.
+async function fotoZip(files){
+  const parts=[], index=[], enc=new TextEncoder();
+  let offset=0;
+  const table=Uint32Array.from({length:256},(_,n)=>{
+    for(let i=0;i<8;i++) n=(n>>>1)^((n&1)?0xedb88320:0);
+    return n;
   });
-  return indirilen;
+  function header(...values){
+    const bytes=new Uint8Array(values.reduce((n,x)=>n+(Array.isArray(x)?4:2),0));
+    const v=new DataView(bytes.buffer);
+    let p=0;
+    for(const x of values){
+      if(Array.isArray(x)){v.setUint32(p,x[0],true); p+=4;}
+      else {v.setUint16(p,x,true); p+=2;}
+    }
+    return bytes;
+  }
+  if(files.length>=65535) throw Error();
+  for(const [i,file] of files.entries()){
+    const name=enc.encode(file.name.split('__')[0]+'/'+file.name);
+    let crc=-1;
+    for(const x of new Uint8Array(await file.arrayBuffer())) crc=(crc>>>8)^table[(crc^x)&255];
+    const common=[20,2048,0,0,33,[~crc],[file.size],[file.size],name.length,0];
+    const local=header([0x04034b50],...common);
+    parts.push(local,name,file);
+    index.push(header([0x02014b50],20,...common,0,0,0,[0],[offset]),name);
+    offset+=local.length+name.length+file.size;
+    if(offset>=0xffffffff) throw Error();
+  }
+  const size=index.reduce((n,x)=>n+x.length,0);
+  return new Blob([...parts,...index,header([0x06054b50],0,0,files.length,files.length,[size],[offset],0)],{type:'application/zip'});
 }
 
-// === Dışa Aktarma ===
 async function disaAktar(){
   if(!DB.db) return;
   var hepsi = await dbHepsiniAl();
   if(!hepsi.length){ toast("Arşivde ürün yok", 1); return; }
 
+  aktarimSec(hepsi);
+}
+function aktarimSec(hepsi){
   // Fotoğrafları senkron olarak File objelerine çevir (fetch yok!)
-  var dosyalar = [];
+  var dosyalar = [], hatali=0, urunler=[], eksik=[];
   for(var i=0; i<hepsi.length; i++){
     var x = hepsi[i];
-    var etiketler = ["on","barkod","skt"];
+    var siraKod=String(i+1).padStart(4,'0');
+    const ad=Array.from((x.ad||'').normalize('NFC').toLocaleUpperCase('tr-TR').replace(/[^\p{L}\p{N}]+/gu,'_').replace(/^_+|_+$/g,'')).slice(0,40).join('').replace(/_+$/,'');
+    var setFoto=[], etiketler = ['1_on','2_barkod','3_skt'];
     var fotolar = [x.foto1, x.foto2, x.foto3];
     for(var j=0; j<3; j++){
       if(!fotolar[j]) continue;
       try {
         var blob = dataURLtoBlob(fotolar[j]);
         var kresKisa = (x.kres||"").replace(/\s+/g,"_").slice(0,15);
-        var dosyaAdi = (kresKisa?kresKisa+"_":"") + "urun" + x.no + "_" + etiketler[j] + "_" + x.tarih + ".jpg";
-        dosyalar.push(new File([blob], dosyaAdi, {type:"image/jpeg"}));
-      } catch(e){ /* atla */ }
+        var dosyaAdi = (kresKisa?kresKisa+"_":"") + "urun" + x.no + "_" + etiketler[j] + "_" + x.tarih;
+        setFoto.push(new File([blob], siraKod+(ad?'_'+ad:'')+'__'+dosyaAdi+(x.id?'_'+String(x.id).replace(/[^a-zA-Z0-9_-]/g,''):'')+'.jpg', {type:"image/jpeg"}));
+      } catch(e){ hatali++; }
     }
+    if(setFoto.length!==3) eksik.push((x.kres||'')+' #'+x.no);
+    if(setFoto.length){urunler.push({no:siraKod,done:x.aktarildi,files:setFoto}); dosyalar.push(...setFoto);}
   }
 
   if(!dosyalar.length){ toast("Paylaşılacak fotoğraf yok", 1); return; }
 
-  // Özet metin
-  var ozet = "SAYIM DEPOSU - " + new Date().toLocaleDateString("tr-TR") + "\n\n";
-  hepsi.forEach(function(x){
-    var fSay = (x.foto1?1:0)+(x.foto2?1:0)+(x.foto3?1:0);
-    ozet += (x.kres?"["+x.kres+"] ":"") + "Ürün #" + x.no + ": " + x.miktar + " " + x.birim + " (" + fSay + " foto) — " + x.tarih + " " + x.saat + "\n";
-  });
-  ozet += "\nToplam: " + hepsi.length + " ürün, " + dosyalar.length + " fotoğraf";
 
-  // Paylaşım dene, olmazsa indir
-  var paylasOk = false;
-  if(navigator.share && navigator.canShare){
-    try {
-      var test = {files: [dosyalar[0]]};
-      if(navigator.canShare(test)){
-        await navigator.share({
-          title: "Sayım Fotoğrafları",
-          text: ozet,
-          files: dosyalar.slice(0, 10)
-        });
-        paylasOk = true;
-        if(dosyalar.length > 10){
-          toast("İlk 10 fotoğraf paylaşıldı. Tekrar basarak devamını gönderin.");
-        } else {
-          toast("✓ " + dosyalar.length + " fotoğraf paylaşıldı");
-        }
-      }
-    } catch(e){
-      if(e.name === "AbortError") return;
-      // Paylaşım hata verdi — indirmeye düş
-      paylasOk = false;
-    }
+  const panel=document.createElement('dialog');
+  panel.style.cssText='margin:auto;width:92%;max-width:400px;max-height:85vh;overflow:auto;border:0;border-radius:16px;padding:20px;color:#163047';
+  panel.innerHTML='<h3>Fotoğraf aktarımı</h3><p style="margin:10px 0"></p><div role="status" style="color:#984300"></div>';
+  panel.querySelector('p').textContent=urunler.length+' ürün · '+dosyalar.length+' fotoğraf · ZIP dosyasını telefonun İndirilenler klasöründen paylaşın. Bilgisayarda kontrol ettikten sonra arşivden aktarıldı olarak işaretleyin.'+(hatali?' Okunamayan fotoğraf sayısı '+hatali:'');
+  if(eksik.length){
+    const uyari=document.createElement('p');
+    uyari.style.color='#982800';
+    uyari.textContent='Üç fotoğrafı tamamlanmamış kayıtlar var. Aktarmadan önce kontrol edin. '+eksik.join(', ');
+    panel.append(uyari);
   }
-
-  if(!paylasOk){
-    // Fotoğrafları telefona indir
-    var n = fotolariIndir(dosyalar);
-    if(n > 0){
-      toast("✓ " + n + " fotoğraf İndirilenler klasörüne kaydedildi. Oradan WhatsApp vb. ile gönderin.");
-    } else {
-      // Son çare: sadece metin paylaş
-      try {
-        await navigator.share({ title: "Sayım Deposu", text: ozet });
-        toast("Metin paylaşıldı. Fotoğrafları galeriden gönderin.");
-      } catch(e2){
-        alert(ozet);
-      }
-    }
+  const bilgi=panel.querySelector('div');
+  function dugme(label,action,color='#075985'){
+    const btn=document.createElement('button');
+    btn.type='button';
+    btn.style.cssText='display:block;width:100%;padding:13px;margin-top:8px;border:0;border-radius:10px;color:white;font-size:16px;background:'+color;
+    btn.textContent=label;
+    btn.onclick=action;
+    panel.append(btn);
+    return btn;
   }
+  function paylas(files){
+    return async ()=>{
+      bilgi.textContent='';
+      try{
+        if(!navigator.share || (navigator.canShare && !navigator.canShare({files}))) throw Error();
+        await navigator.share({files});
+        bilgi.textContent='Sonraki gruptan önce bilgisayara gelen dosyaları kontrol edin.';
+      }catch(e){
+        bilgi.textContent=e.name==='AbortError'?'Paylaşım iptal edildi.':'Bu seçim paylaşılamadı. Küçük bir grup seçin veya ZIP indirin.';
+      }
+    };
+  }
+  function zipButonu(label,dosyalar){
+  const zip=dugme(label,async ()=>{
+    zip.disabled=true;
+    bilgi.textContent='ZIP hazırlanıyor…';
+    try{
+      const url=URL.createObjectURL(await fotoZip(dosyalar));
+      const link=document.createElement('a');
+      link.href=url;
+      link.download='Sayim_'+dosyalar.length+'_fotograf.zip';
+      panel.append(link);
+      link.click();
+      link.remove();
+      setTimeout(()=>URL.revokeObjectURL(url),60000);
+      bilgi.textContent='Telefonunuzun İndirilenler klasörünü kontrol edin.';
+    }catch(e){bilgi.textContent='ZIP hazırlanamadı. Grupları ayrı ayrı paylaşın.';}
+    finally{zip.disabled=false;}
+  },'#08735b');
+  }
+  const kalan=urunler.filter(u=>!u.done).flatMap(u=>u.files);
+  if(kalan.length) zipButonu('Aktarılmayanları ZIP indir ('+kalan.length+' fotoğraf)',kalan);
+  zipButonu('Tümünü ZIP indir ('+dosyalar.length+' fotoğraf)',dosyalar);
+  for(let i=0;i<urunler.length;i+=3){
+    const grup=urunler.slice(i,i+3);
+    const files=grup.flatMap(u=>u.files);
+    dugme('Grup '+(i/3+1)+' · Sıra '+grup.map(u=>'#'+u.no).join(', ')+' · '+files.length+' fotoğraf',paylas(files));
+  }
+  if(urunler.length>3) dugme('Tümünü paylaş ('+dosyalar.length+')',paylas(dosyalar));
+  dugme('Kapat',()=>panel.close(),'#475569');
+  panel.onclose=()=>panel.remove();
+  document.body.append(panel);
+  panel.showModal();
 }
 
 // === Başlat ===
@@ -633,3 +731,4 @@ dbAc().then(function(){
 </script>
 </body>
 </html>
+

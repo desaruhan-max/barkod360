@@ -176,9 +176,32 @@ var LISTE = []; // Aktif (kaydedilmemiş) ürünler
 var sira = 0;
 var secilenKres = "";
 
+// === Durum Koruma (sayfa yenilense bile kaybolmasın) ===
+function durumKaydet(){
+  try {
+    var durum = { kres: secilenKres, sira: sira, liste: LISTE };
+    localStorage.setItem("sayimDurum", JSON.stringify(durum));
+  } catch(e){}
+}
+function durumYukle(){
+  try {
+    var d = JSON.parse(localStorage.getItem("sayimDurum"));
+    if(d && d.kres){
+      secilenKres = d.kres;
+      sira = d.sira || 0;
+      LISTE = d.liste || [];
+      kresSecFn(secilenKres);
+      render();
+      return true;
+    }
+  } catch(e){}
+  return false;
+}
+
 // === Kreş Seçimi ===
 function kresSecFn(isim){
   secilenKres = isim;
+  durumKaydet();
   document.getElementById("kresSec").innerHTML =
     '<div style="text-align:center;padding:4px">'+
       '<span style="font-size:16px;font-weight:700;color:#059669">🏫 '+isim+'</span>'+
@@ -196,6 +219,7 @@ function kresDegistir(){
   secilenKres = "";
   LISTE = [];
   sira = 0;
+  durumKaydet();
   document.getElementById("liste").innerHTML = "";
   document.getElementById("sayimAlani").style.display = "none";
   document.getElementById("baslikAlt").textContent = "Fotoğraf çek · Miktar gir · Sonra BARKOD360'a aktar";
@@ -232,6 +256,7 @@ function urunEkle(){
     birim: "adet",
     kaydedildi: false
   });
+  durumKaydet();
   render();
 }
 
@@ -248,6 +273,7 @@ function fotoSec(itemId, fotoNo){
       var item = LISTE.find(function(x){ return x.id === itemId; });
       if(!item) return;
       item["foto" + fotoNo] = dataUrl;
+      durumKaydet();
       render();
     });
   };
@@ -279,6 +305,7 @@ function fotoSil(itemId, fotoNo){
   var item = LISTE.find(function(x){ return x.id === itemId; });
   if(!item) return;
   item["foto" + fotoNo] = null;
+  durumKaydet();
   render();
 }
 
@@ -307,6 +334,7 @@ async function kaydet(itemId){
     await dbKaydet(kayit);
     item.kaydedildi = true;
     LISTE = LISTE.filter(function(x){ return !x.kaydedildi; });
+    durumKaydet();
     render();
     arsivYukle();
     toast("✓ Arşivlendi: Ürün #" + item.no + " (" + item.miktar + " " + item.birim + ")");
@@ -317,6 +345,7 @@ async function kaydet(itemId){
 
 function urunSil(itemId){
   LISTE = LISTE.filter(function(x){ return x.id !== itemId; });
+  durumKaydet();
   render();
 }
 
@@ -379,11 +408,11 @@ function render(){
 
 function miktarDeg(id, val){
   var item = LISTE.find(function(x){ return x.id === id; });
-  if(item) item.miktar = val;
+  if(item){ item.miktar = val; durumKaydet(); }
 }
 function birimDeg(id, val){
   var item = LISTE.find(function(x){ return x.id === id; });
-  if(item) item.birim = val;
+  if(item){ item.birim = val; durumKaydet(); }
 }
 
 // === Arşiv ===
@@ -523,33 +552,41 @@ async function disaAktar(){
   });
   ozet += "\nToplam: " + hepsi.length + " ürün, " + dosyalar.length + " fotoğraf";
 
-  // Web Share API varsa kullan (telefonda çalışır)
-  if(navigator.canShare && navigator.canShare({files: dosyalar})){
+  // Önce sadece metin paylaş, sonra fotoğrafları
+  if(navigator.share){
     try {
-      await navigator.share({
-        title: "Sayım Fotoğrafları",
-        text: ozet,
-        files: dosyalar
-      });
-      toast("✓ Paylaşıldı");
+      // Önce fotoğraflarla dene
+      if(navigator.canShare && navigator.canShare({files: dosyalar.slice(0,1)})){
+        // 5'erli gruplar halinde paylaş (çok dosya olunca hata verebilir)
+        var grup = 10;
+        for(var g=0; g<dosyalar.length; g+=grup){
+          var parca = dosyalar.slice(g, g+grup);
+          var baslik = g===0 ? ozet : "(devam " + (g/grup+1) + ")";
+          await navigator.share({
+            title: "Sayım Fotoğrafları",
+            text: baslik,
+            files: parca
+          });
+        }
+        toast("✓ Paylaşıldı: " + dosyalar.length + " fotoğraf");
+      } else {
+        // Dosya paylaşımı desteklenmiyorsa sadece metin
+        await navigator.share({ title: "Sayım Deposu", text: ozet });
+        toast("Metin paylaşıldı. Fotoğrafları galeriden gönderin.");
+      }
     } catch(e){
       if(e.name !== "AbortError") toast("Paylaşım hatası: " + e.message, 1);
     }
   } else {
-    // Share desteklenmiyorsa tek tek indir
-    dosyalar.forEach(function(f){
-      var a = document.createElement("a");
-      a.href = URL.createObjectURL(f);
-      a.download = f.name;
-      a.click();
-      URL.revokeObjectURL(a.href);
-    });
-    toast("✓ " + dosyalar.length + " fotoğraf indirildi");
+    alert(ozet);
+    toast("Paylaşım bu tarayıcıda desteklenmiyor");
   }
 }
 
 // === Başlat ===
 dbAc().then(function(){
+  // Önceki durumu geri yükle (kamera açılınca sayfa yenilenirse)
+  durumYukle();
   arsivYukle();
 }).catch(function(e){
   toast("Veritabanı açılamadı: " + e.message, 1);

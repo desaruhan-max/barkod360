@@ -1,0 +1,826 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>📸 Sayım Deposu</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,system-ui,sans-serif;background:#f8fafc;color:#1e293b;padding-bottom:80px}
+.baslik{background:#0f172a;color:#fff;padding:14px 16px;text-align:center;position:sticky;top:0;z-index:100}
+.baslik h1{font-size:18px;font-weight:700}
+.baslik small{color:#94a3b8;font-size:12px}
+.durum{background:#e2e8f0;padding:8px 16px;font-size:13px;color:#475569;text-align:center}
+
+/* Kreş seçimi */
+.kres-sec{padding:16px;display:flex;flex-direction:column;gap:8px}
+.kres-sec label{font-size:14px;font-weight:700;color:#0f172a;text-align:center}
+.kres-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.kres-btn{padding:14px 8px;font-size:14px;font-weight:700;border:2px solid #cbd5e1;border-radius:10px;background:#fff;cursor:pointer;text-align:center;color:#1e293b}
+.kres-btn:active{background:#f1f5f9}
+.kres-btn.secili{border-color:#059669;background:#ecfdf5;color:#059669}
+.kres-degistir{font-size:12px;color:#2563eb;text-decoration:underline;cursor:pointer;text-align:center;padding:4px}
+
+/* Yeni ürün ekleme */
+.ekle-btn{display:block;margin:16px auto;padding:16px 32px;font-size:18px;font-weight:700;background:#059669;color:#fff;border:none;border-radius:12px;cursor:pointer;width:calc(100% - 32px)}
+.ekle-btn:active{background:#047857}
+
+/* Ürün kartı */
+.kart{background:#fff;margin:12px 16px;border-radius:12px;box-shadow:0 1px 3px rgba(0,0,0,.1);overflow:hidden;border:2px solid #e2e8f0}
+.kart.kaydedildi{border-color:#86efac;background:#f0fdf4}
+.kart-baslik{padding:12px 16px;background:#f1f5f9;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #e2e8f0}
+.kart-baslik .no{font-weight:700;font-size:16px;color:#0f172a}
+.kart-baslik .rozet{font-size:11px;padding:3px 8px;border-radius:99px;font-weight:600}
+.rozet.bekliyor{background:#fef3c7;color:#92400e}
+.rozet.tamam{background:#d1fae5;color:#065f46}
+
+.foto-alan{padding:12px 16px}
+.foto-alan label{font-size:13px;color:#64748b;font-weight:600;margin-bottom:6px;display:block}
+.foto-grid{display:flex;gap:8px;overflow-x:auto;-webkit-overflow-scrolling:touch;scroll-snap-type:x mandatory;padding-bottom:4px}
+.foto-grid::-webkit-scrollbar{height:3px}
+.foto-grid::-webkit-scrollbar-thumb{background:#cbd5e1;border-radius:3px}
+.foto-kutu{min-width:100px;width:100px;height:100px;scroll-snap-align:start;border:2px dashed #cbd5e1;border-radius:8px;display:flex;align-items:center;justify-content:center;cursor:pointer;position:relative;overflow:hidden;background:#f8fafc}
+.foto-kutu.dolu{border-style:solid;border-color:#059669}
+.foto-kutu img{width:100%;height:100%;object-fit:cover}
+.foto-kutu .etiket{font-size:10px;color:#94a3b8;text-align:center;line-height:1.2}
+.foto-kutu .ikon{font-size:28px;display:block}
+.foto-kutu input[type=file]{display:none}
+.foto-sil{position:absolute;top:-2px;right:-2px;width:22px;height:22px;border-radius:50%;background:#ef4444;color:#fff;border:none;font-size:12px;cursor:pointer;z-index:2;line-height:22px;text-align:center}
+
+.miktar-alan{padding:12px 16px;display:flex;gap:10px;align-items:end}
+.miktar-alan .grup{flex:1}
+.miktar-alan label{font-size:13px;color:#64748b;font-weight:600;margin-bottom:4px;display:block}
+.miktar-alan input[type=number]{width:100%;padding:14px 10px;font-size:22px;font-weight:700;border:2px solid #fbbf24;border-radius:8px;background:#fffbeb;text-align:center}
+.miktar-alan select{padding:14px 8px;font-size:17px;font-weight:700;border:2px solid #d97706;border-radius:8px;background:#fffbeb;width:90px}
+
+.kart-aksiyon{padding:12px 16px;display:flex;gap:8px;border-top:1px solid #e2e8f0}
+.btn{padding:12px 16px;border:none;border-radius:8px;font-size:14px;font-weight:700;cursor:pointer;flex:1;text-align:center}
+.btn-kaydet{background:#059669;color:#fff}
+.btn-kaydet:active{background:#047857}
+.btn-sil{background:#fee2e2;color:#dc2626}
+.btn-sil:active{background:#fecaca}
+.btn-disabled{background:#e2e8f0;color:#94a3b8;cursor:default}
+
+/* Arşiv */
+.arsiv-baslik{padding:16px;font-size:16px;font-weight:700;color:#0f172a;border-top:3px solid #e2e8f0;margin-top:16px;display:flex;justify-content:space-between;align-items:center}
+.arsiv-kart{background:#fff;margin:8px 16px;border-radius:8px;padding:12px;box-shadow:0 1px 2px rgba(0,0,0,.05);border:1px solid #e2e8f0}
+.arsiv-kart .ust{display:flex;justify-content:space-between;font-size:13px;color:#64748b;margin-bottom:6px}
+.arsiv-kart .miktar-bilgi{font-size:18px;font-weight:700;color:#0f172a}
+.arsiv-kart .fotolar{display:flex;gap:6px;margin-top:8px;overflow-x:auto;-webkit-overflow-scrolling:touch;padding-bottom:4px}
+.arsiv-kart .fotolar img{min-width:70px;width:70px;height:70px;object-fit:cover;border-radius:6px;border:1px solid #e2e8f0;cursor:pointer}
+
+/* Dışa Aktarma */
+.aktar-btn{display:block;margin:16px auto;padding:14px 24px;font-size:16px;font-weight:700;background:#2563eb;color:#fff;border:none;border-radius:12px;cursor:pointer;width:calc(100% - 32px)}
+.aktar-btn:active{background:#1d4ed8}
+.aktar-btn:disabled{background:#94a3b8;cursor:default}
+
+/* Galeri (tam ekran kaydırmalı) */
+.galeri{display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.95);z-index:999;flex-direction:column}
+.galeri.on{display:flex}
+.galeri-ust{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;color:#fff}
+.galeri-ust .bilgi{font-size:14px;font-weight:600}
+.galeri-ust .kapat{width:40px;height:40px;border-radius:50%;background:rgba(255,255,255,.2);border:none;color:#fff;font-size:22px;cursor:pointer;display:flex;align-items:center;justify-content:center}
+.galeri-slider{flex:1;display:flex;overflow-x:scroll;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;touch-action:pan-x;width:100vw}
+.galeri-slider::-webkit-scrollbar{display:none}
+.galeri-slayt{min-width:100vw;width:100vw;scroll-snap-align:center;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:16px;flex-shrink:0}
+.galeri-slayt img{max-width:92vw;max-height:70vh;object-fit:contain;border-radius:8px}
+.galeri-slayt .slayt-etiket{color:#94a3b8;font-size:15px;margin-top:12px;font-weight:700}
+.galeri-alt{display:flex;justify-content:center;gap:8px;padding:12px;color:#fff}
+.galeri-nokta{width:10px;height:10px;border-radius:50%;background:rgba(255,255,255,.3)}
+.galeri-nokta.aktif{background:#fff}
+
+/* Toast */
+.toast{position:fixed;bottom:90px;left:50%;transform:translateX(-50%);background:#1e293b;color:#fff;padding:10px 20px;border-radius:99px;font-size:14px;font-weight:600;z-index:200;display:none;white-space:nowrap;box-shadow:0 4px 12px rgba(0,0,0,.3)}
+.toast.on{display:block}
+
+.ad{display:block;padding:10px 12px;color:#184358;font-size:14px;font-weight:600}
+.ad input{width:100%;padding:11px;border:1px solid #99b9c8;border-radius:9px;font-size:16px;margin-top:5px}
+.ad button,.durumBtn{border:0;border-radius:8px;background:#e0f2fe;color:#075985;padding:10px;margin:5px 0;font-weight:600}
+.durumBtn.ok{background:#dcfce7;color:#166534}
+</style>
+</head>
+<body>
+
+<div class="baslik">
+  <h1>📸 Sayım Deposu · V10</h1>
+  <small id="baslikAlt">Fotoğraf çek · Miktar gir · Sonra BARKOD360'a aktar</small>
+</div>
+
+<div class="kres-sec" id="kresSec">
+  <label>Hangi kreşin sayımını yapıyorsun?</label>
+  <div class="kres-grid">
+    <button class="kres-btn" onclick="kresSecFn('Bahri Behçet Yıldız')">Bahri Behçet Yıldız</button>
+    <button class="kres-btn" onclick="kresSecFn('Ferdi Zeyrek')">Ferdi Zeyrek</button>
+    <button class="kres-btn" onclick="kresSecFn('Fidan Kalpler')">Fidan Kalpler</button>
+    <button class="kres-btn" onclick="kresSecFn('Saadet Hasan Gülbaran')">Saadet Hasan Gülbaran</button>
+  </div>
+</div>
+
+<div id="sayimAlani" style="display:none">
+  <div class="durum" id="durum">Henüz ürün eklenmedi</div>
+  <button class="ekle-btn" onclick="urunEkle()">➕ Yeni Ürün Ekle</button>
+</div>
+
+<datalist id="adlar"></datalist><div id="liste"></div>
+
+<div class="arsiv-baslik" id="arsivBaslik">
+  <span>📦 Arşiv (0 ürün)</span>
+</div>
+<button class="aktar-btn" id="aktarBtn" style="display:none" onclick="disaAktar()">📤 Fotoğrafları Paylaş / Miktarlı ZIP İndir</button>
+
+<div id="arsivListe"></div>
+<div class="galeri" id="galeri">
+  <div class="galeri-ust">
+    <span class="bilgi" id="galeriBilgi"></span>
+    <button class="kapat" onclick="galeriKapat()">✕</button>
+  </div>
+  <div class="galeri-slider" id="galeriSlider"></div>
+  <div class="galeri-alt" id="galeriAlt"></div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// === IndexedDB ===
+var DB = { db: null };
+function dbAc(){
+  return new Promise(function(res, rej){
+    var r = indexedDB.open("sayimDeposu", 1);
+    r.onupgradeneeded = function(){ r.result.createObjectStore("urunler", {keyPath:"id"}); };
+    r.onsuccess = function(){ DB.db = r.result; res(); };
+    r.onerror = function(){ rej(r.error); };
+  });
+}
+function dbKaydet(item){
+  return new Promise(function(res, rej){
+    var tx = DB.db.transaction("urunler","readwrite");
+    tx.objectStore("urunler").put(item);
+    tx.oncomplete = res;
+    tx.onerror = function(){ rej(tx.error); };
+  });
+}
+function dbOzet(){
+  return new Promise((resolve,reject)=>{
+    const list=[],tx=DB.db.transaction('urunler','readonly');
+    const req=tx.objectStore('urunler').openCursor();
+    req.onsuccess=()=>{
+      const c=req.result;
+      if(!c)return;
+      const {foto1,foto2,foto3,...rest}=c.value;
+      list.push({...rest,foto1:!!foto1,foto2:!!foto2,foto3:!!foto3});
+      c.continue();
+    };
+    tx.oncomplete=()=>resolve(list);
+    tx.onabort=()=>reject(tx.error||Error("Arşiv okunamadı"));
+  });
+}
+function dbTek(id){
+  return new Promise((resolve,reject)=>{
+    const req=DB.db.transaction("urunler","readonly").objectStore("urunler").get(id);
+    req.onsuccess=()=>resolve(req.result);
+    req.onerror=()=>reject(req.error);
+  });
+}
+function dbSil(id){
+  return new Promise(function(res, rej){
+    var tx = DB.db.transaction("urunler","readwrite");
+    tx.objectStore("urunler").delete(id);
+    tx.oncomplete = res;
+    tx.onerror = function(){ rej(tx.error); };
+  });
+}
+
+// === Durum ===
+var LISTE = []; // Aktif (kaydedilmemiş) ürünler
+var sira = 0;
+var secilenKres = "";
+
+// === Durum Koruma (sayfa yenilense bile kaybolmasın) ===
+function durumKaydet(){
+  try {
+    var durum = { kres: secilenKres, sira: sira, liste: LISTE };
+    localStorage.setItem("sayimDurum", JSON.stringify(durum));
+  } catch(e){toast("Taslak saklanamadı. Sayfayı kapatmadan ürünü arşivleyin.",1);}
+}
+function durumYukle(){
+  try {
+    var d = JSON.parse(localStorage.getItem("sayimDurum"));
+    if(d && d.kres){
+      secilenKres = d.kres;
+      sira = d.sira || 0;
+      LISTE = d.liste || [];
+      kresSecFn(secilenKres, true);
+      render();
+      return true;
+    }
+  } catch(e){}
+  return false;
+}
+
+// === Kreş Seçimi ===
+function kresSecFn(isim, geriYukleme){
+  secilenKres = isim;
+  if(!geriYukleme) durumKaydet();
+  document.getElementById("kresSec").innerHTML =
+    '<div style="text-align:center;padding:4px">'+
+      '<span style="font-size:16px;font-weight:700;color:#059669">🏫 '+isim+'</span>'+
+      '<span class="kres-degistir" onclick="kresDegistir()"> (değiştir)</span>'+
+    '</div>';
+  document.getElementById("sayimAlani").style.display = "block";
+  document.getElementById("baslikAlt").textContent = isim + " — Sayım";
+  if(!geriYukleme) arsivYukle();
+}
+
+function kresDegistir(){
+  if(LISTE.length > 0){
+    if(!confirm("Kaydedilmemiş ürünler var! Kreş değiştirmek istediğinize emin misiniz?")) return;
+  }
+  secilenKres = "";
+  LISTE = [];
+  sira = 0;
+  durumKaydet();
+  document.getElementById("liste").innerHTML = "";
+  document.getElementById("sayimAlani").style.display = "none";
+  document.getElementById("baslikAlt").textContent = "Fotoğraf çek · Miktar gir · Sonra BARKOD360'a aktar";
+  document.getElementById("kresSec").innerHTML =
+    '<label>Hangi kreşin sayımını yapıyorsun?</label>'+
+    '<div class="kres-grid">'+
+      '<button class="kres-btn" onclick="kresSecFn(\'Bahri Behçet Yıldız\')">Bahri Behçet Yıldız</button>'+
+      '<button class="kres-btn" onclick="kresSecFn(\'Ferdi Zeyrek\')">Ferdi Zeyrek</button>'+
+      '<button class="kres-btn" onclick="kresSecFn(\'Fidan Kalpler\')">Fidan Kalpler</button>'+
+      '<button class="kres-btn" onclick="kresSecFn(\'Saadet Hasan Gülbaran\')">Saadet Hasan Gülbaran</button>'+
+    '</div>';
+}
+
+function uid(){ return "s" + Date.now() + "_" + Math.random().toString(36).slice(2,6); }
+
+function toast(msg, hata){
+  var el = document.getElementById("toast");
+  el.textContent = msg;
+  el.style.background = hata ? "#dc2626" : "#1e293b";
+  el.classList.add("on");
+  setTimeout(function(){ el.classList.remove("on"); }, 2500);
+}
+
+// === Ürün Ekleme ===
+function adListesi(rows){
+  const names=new Map();
+  for(const x of rows){
+    const ad=(x.ad||'').trim().replace(/\s+/g,' ');
+    if(ad) names.set(ad.toLocaleLowerCase('tr-TR'),ad);
+  }
+  return [...names.values()].sort((a,b)=>a.localeCompare(b,'tr'));
+}
+function adKutusu(x,arsiv){
+  const label=document.createElement('label');
+  label.className='ad';
+  label.textContent='Ürün adı';
+  const input=document.createElement('input');
+  input.maxLength=48;
+  input.placeholder='Örn. Kakao';
+  input.setAttribute('list','adlar');
+  input.setAttribute('value',x.ad||'');
+  input.dataset.key=x.id;
+  input.autocomplete='off';
+  input.setAttribute(arsiv?'onchange':'oninput',arsiv?'alanKaydet(this.dataset.key, "ad", this.value.trim())':'taslakAd(this)');
+  label.append(input);
+  return label.outerHTML;
+}
+function taslakAd(input){
+  const row=LISTE.find(x=>x.id===input.dataset.key);
+  if(row){row.ad=input.value;durumKaydet();}
+}
+function alanKaydet(id,alan,value){
+  const tx=DB.db.transaction('urunler','readwrite');
+  const store=tx.objectStore('urunler');
+  const req=store.get(id);
+  req.onsuccess=()=>{
+    const row=req.result;
+    if(row){row[alan]=value;store.put(row);}
+  };
+  tx.oncomplete=()=>{
+    if(alan==='ad'){
+      toast('Ürün adı kaydedildi');
+      dbOzet().then(oneriYenile);
+    }else arsivYukle();
+  };
+  tx.onabort=()=>toast('Değişiklik kaydedilemedi',1);
+}
+function oneriYenile(rows){
+  document.getElementById('adlar').replaceChildren(...adListesi(rows).map(n=>new Option(n,n)));
+}
+function isaret(btn){
+  const durum=btn.dataset.ok!=='1';
+  if(confirm(durum?'Bu ürünün fotoğraflarını bilgisayarda kontrol ettiniz mi?':'Aktarım işareti kaldırılsın mı?')) alanKaydet(btn.dataset.key,'aktarildi',durum);
+}
+function urunEkle(){
+  sira++;
+  LISTE.push({
+    id: uid(),
+    no: sira,
+    foto1: null, // dataURL
+    foto2: null,
+    foto3: null,
+    miktar: "",
+    birim: "adet",
+    kaydedildi: false
+  });
+  durumKaydet();
+  render();
+}
+
+// === Fotoğraf İşlemleri ===
+function fotoSec(itemId, fotoNo){
+  var input = document.createElement("input");
+  input.type = "file";
+  input.accept = "image/*";
+  input.setAttribute("capture", "environment");
+  input.onchange = function(){
+    var file = input.files && input.files[0];
+    if(!file) return;
+    kucult(file, function(dataUrl){
+      var item = LISTE.find(function(x){ return x.id === itemId; });
+      if(!item) return;
+      item["foto" + fotoNo] = dataUrl;
+      durumKaydet();
+      render();
+    });
+  };
+  input.click();
+}
+
+function kucult(file, cb){
+  var img = new Image();
+  img.onload = function(){
+    var maks = 900;
+    var w = img.width, h = img.height;
+    if(w > maks || h > maks){
+      var oran = Math.min(maks/w, maks/h);
+      w = Math.round(w*oran);
+      h = Math.round(h*oran);
+    }
+    var c = document.createElement("canvas");
+    c.width = w; c.height = h;
+    c.getContext("2d").drawImage(img, 0, 0, w, h);
+    const data=c.toDataURL("image/jpeg", 0.6);
+    c.width=c.height=0;
+    URL.revokeObjectURL(img.src);
+    img.removeAttribute('src');
+    if(data==='data:,'){toast('Fotoğraf işlenemedi',1);return;}
+    cb(data);
+  };
+  img.onerror = function(){ toast("Resim açılamadı", 1); URL.revokeObjectURL(img.src); };
+  img.src = URL.createObjectURL(file);
+
+}
+
+function fotoSil(itemId, fotoNo){
+  var item = LISTE.find(function(x){ return x.id === itemId; });
+  if(!item) return;
+  item["foto" + fotoNo] = null;
+  durumKaydet();
+  render();
+}
+
+// === Kaydetme ===
+async function kaydet(itemId){
+  var item = LISTE.find(function(x){ return x.id === itemId; });
+  if(!item) return;
+  if(!item.foto1 && !item.foto2 && !item.foto3){ toast("En az 1 fotoğraf çekin", 1); return; }
+  if(!item.miktar || +item.miktar <= 0){ toast("Miktar girin", 1); return; }
+
+  var kayit = {
+    id: item.id,
+    no: item.no,
+    ad:(item.ad||"").trim(),
+    kres: secilenKres,
+    tarih: new Date().toISOString().slice(0,10),
+    saat: new Date().toLocaleTimeString("tr-TR",{hour:"2-digit",minute:"2-digit"}),
+    foto1: item.foto1,
+    foto2: item.foto2,
+    foto3: item.foto3,
+    miktar: +item.miktar,
+    birim: item.birim,
+    ts: Date.now()
+  };
+
+  try {
+    await dbKaydet(kayit);
+    item.kaydedildi = true;
+    LISTE = LISTE.filter(function(x){ return !x.kaydedildi; });
+    durumKaydet();
+    render();
+    arsivYukle();
+    toast("✓ Arşivlendi: Ürün #" + item.no + " (" + item.miktar + " " + item.birim + ")");
+  } catch(e){
+    toast("Kayıt hatası: " + e.message, 1);
+  }
+}
+
+function urunSil(itemId){
+  LISTE = LISTE.filter(function(x){ return x.id !== itemId; });
+  durumKaydet();
+  render();
+}
+
+// === Render ===
+function render(){
+  var el = document.getElementById("liste");
+  if(!LISTE.length){
+    el.innerHTML = "";
+    document.getElementById("durum").textContent = "Henüz ürün eklenmedi";
+    return;
+  }
+  document.getElementById("durum").textContent = LISTE.length + " ürün hazırlanıyor";
+
+  el.innerHTML = LISTE.map(function(x){
+    var fotoSayisi = (x.foto1?1:0) + (x.foto2?1:0) + (x.foto3?1:0);
+
+    function fotoKutu(no, etiket, ikon){
+      var foto = x["foto"+no];
+      if(foto){
+        return '<div class="foto-kutu dolu" onclick="galeriAc([{src:this.querySelector(\'img\').src,etiket:\'' + etiket + '\'}],\'Fotoğraf\')">'+
+          '<img src="'+foto+'">'+
+          '<button class="foto-sil" onclick="event.stopPropagation();fotoSil(\''+x.id+'\','+no+')">✕</button>'+
+        '</div>';
+      }
+      return '<div class="foto-kutu" onclick="fotoSec(\''+x.id+'\','+no+')">'+
+        '<div><span class="ikon">'+ikon+'</span><span class="etiket">'+etiket+'</span></div>'+
+      '</div>';
+    }
+
+    return '<div class="kart">'+
+      '<div class="kart-baslik">'+
+        '<span class="no">Ürün #'+x.no+'</span>'+
+        '<span class="rozet '+(fotoSayisi>0?'tamam':'bekliyor')+'">'+fotoSayisi+'/3 fotoğraf</span>'+
+      '</div>'+
+      adKutusu(x,false)+
+      '<div class="foto-alan">'+
+        '<label>Fotoğraflar (ön yüz · barkod · SKT)</label>'+
+        '<div class="foto-grid">'+
+          fotoKutu(1, "Ön Yüz", "📦")+
+          fotoKutu(2, "Barkod", "📊")+
+          fotoKutu(3, "SKT/LOT", "📅")+
+        '</div>'+
+      '</div>'+
+      '<div class="miktar-alan">'+
+        '<div class="grup"><label>📦 Miktar</label>'+
+          '<input type="number" step="any" min="0" value="'+(x.miktar||"")+'" placeholder="0" onchange="miktarDeg(\''+x.id+'\',this.value)">'+
+        '</div>'+
+        '<div><label>Birim</label>'+
+          '<select onchange="birimDeg(\''+x.id+'\',this.value)">'+
+            ["kg","lt","adet","paket","koli"].map(function(b){ return '<option value="'+b+'"'+(x.birim===b?' selected':'')+'>'+b+'</option>'; }).join('')+
+          '</select>'+
+        '</div>'+
+      '</div>'+
+      '<div class="kart-aksiyon">'+
+        '<button class="btn btn-sil" onclick="urunSil(\''+x.id+'\')">× Sil</button>'+
+        '<button class="btn btn-kaydet" onclick="kaydet(\''+x.id+'\')">✓ Arşivle</button>'+
+      '</div>'+
+    '</div>';
+  }).join("");
+}
+
+function miktarDeg(id, val){
+  var item = LISTE.find(function(x){ return x.id === id; });
+  if(item){ item.miktar = val; durumKaydet(); }
+}
+function birimDeg(id, val){
+  var item = LISTE.find(function(x){ return x.id === id; });
+  if(item){ item.birim = val; durumKaydet(); }
+}
+
+// === Arşiv ===
+async function arsivYukle(){
+  if(!DB.db) return;
+  try {
+    var hepsi = await dbOzet();
+    // Hafif sayfa açılırken hiçbir kayıt otomatik silinmez.
+    var guncel = hepsi;
+    guncel.forEach((x,i)=>x.klasor=String(i+1).padStart(4,"0"));
+    guncel.sort(function(a,b){ return b.ts - a.ts; });
+
+    var baslik = document.getElementById("arsivBaslik");
+    var liste = document.getElementById("arsivListe");
+    oneriYenile(guncel);
+    if(!guncel.length){
+      baslik.querySelector("span").textContent = "📦 Arşiv (boş)";
+      liste.innerHTML = '<div style="text-align:center;padding:20px;color:#94a3b8;font-size:14px">Henüz arşivlenmiş ürün yok</div>';
+      document.getElementById("aktarBtn").style.display = "none";
+      return;
+    }
+    baslik.querySelector("span").textContent = "📦 Arşiv (" + guncel.length + " ürün · " + guncel.filter(x=>!x.aktarildi).length + " bekliyor)";
+    document.getElementById("aktarBtn").style.display = "block";
+
+    liste.innerHTML = guncel.map(function(x){
+      var fotolar = [x.foto1, x.foto2, x.foto3].filter(Boolean);
+      return '<div class="arsiv-kart">'+
+        '<div class="ust">'+
+          '<span>'+(x.kres?'🏫 '+x.kres+' · ':'')+'Ürün #'+x.no+' · Klasör '+x.klasor+' · '+sayimTarihi(x)+' '+x.saat+'</span>'+
+          '<button onclick="arsivSil(\''+x.id+'\')" style="border:none;background:none;color:#ef4444;font-size:12px;cursor:pointer">🗑 Sil</button>'+
+        '</div>'+
+        adKutusu(x,true)+
+        '<button class="durumBtn '+(x.aktarildi?'ok':'')+'" data-key="'+x.id+'" data-ok="'+(x.aktarildi?1:0)+'" onclick="isaret(this)">'+(x.aktarildi?'✓ Aktarıldı · Geri al':'Aktarılmadı · Aktarıldı olarak işaretle')+'</button>'+
+        '<div class="miktar-bilgi">'+x.miktar+' '+x.birim+'</div>'+
+        '<div class="fotolar" onclick="arsivGaleriAc(\''+x.id+'\')">'+
+          ('<button type="button" style="background:#e1f4f0;border:0;color:#135751;padding:12px;border-radius:9px;font-weight:700">'+fotolar.length+' fotoğrafı göster</button>')+
+        '</div>'+
+      '</div>';
+    }).join("");
+  } catch(e){
+    document.getElementById("arsivListe").innerHTML = '<div style="text-align:center;padding:20px;color:#ef4444;font-size:13px">Arşiv yükleme hatası: '+e.message+'</div>';
+  }
+}
+
+async function arsivSil(id){
+  if(!confirm("Bu ürünü arşivden silmek istediğinize emin misiniz?")) return;
+  try {
+    await dbSil(id);
+    arsivYukle();
+    toast("Arşivden silindi");
+  } catch(e){ toast("Silme hatası", 1); }
+}
+
+// === Galeri (tam ekran kaydırmalı) ===
+function galeriAc(fotolar, baslik){
+  // fotolar = [{src, etiket}]
+  var slider = document.getElementById("galeriSlider");
+  var alt = document.getElementById("galeriAlt");
+  document.getElementById("galeriBilgi").textContent = baslik || "";
+
+  slider.innerHTML = fotolar.map(function(f){
+    return '<div class="galeri-slayt">'+
+      '<img src="'+f.src+'">'+
+      '<div class="slayt-etiket">'+f.etiket+'</div>'+
+    '</div>';
+  }).join("");
+
+  alt.innerHTML = fotolar.map(function(f,i){
+    return '<div class="galeri-nokta'+(i===0?' aktif':'')+'"></div>';
+  }).join("");
+
+  // Kaydırınca noktaları güncelle
+  slider.onscroll = function(){
+    var w = slider.offsetWidth;
+    var idx = Math.round(slider.scrollLeft / w);
+    var noktalar = alt.querySelectorAll(".galeri-nokta");
+    for(var i=0;i<noktalar.length;i++){
+      noktalar[i].classList.toggle("aktif", i===idx);
+    }
+  };
+
+  document.getElementById("galeri").classList.add("on");
+  slider.scrollLeft = 0;
+}
+
+function galeriKapat(){
+  document.getElementById("galeri").classList.remove("on");
+  document.getElementById("galeriSlider").replaceChildren();
+}
+
+// Arşiv kartından galeri aç
+function arsivGaleriAc(id){
+  dbTek(id).then(function(x){
+    if(!x) return;
+    var fotolar = [];
+    if(x.foto1) fotolar.push({src:x.foto1, etiket:"📦 Ön Yüz"});
+    if(x.foto2) fotolar.push({src:x.foto2, etiket:"📊 Barkod"});
+    if(x.foto3) fotolar.push({src:x.foto3, etiket:"📅 SKT / LOT"});
+    if(!fotolar.length) return;
+    galeriAc(fotolar, "Ürün #"+x.no+" · "+x.miktar+" "+x.birim);
+  });
+}
+
+// === dataURL'den senkron Blob ===
+function dataURLtoBlob(dataURL){
+  var parts = dataURL.split(",");
+  var mime = parts[0].match(/:(.*?);/)[1];
+  var bin = atob(parts[1]);
+  var arr = new Uint8Array(bin.length);
+  for(var i=0; i<bin.length; i++) arr[i] = bin.charCodeAt(i);
+  return new Blob([arr], {type: mime});
+}
+
+// JPEG dosyalarını çevrimdışı, sıkıştırmadan ZIP içine koy.
+function csvAlan(deger){
+  let s=String(deger??'').replace(/[\r\n\t]+/g,' ').trim();
+  if(/^[=+@\-＝＋＠－]/u.test(s)) s="'"+s;
+  return '"'+s.replace(/"/g,'""')+'"';
+}
+function sayimListesi(secim){
+  const tablo=[['Sıra','Kreş','Sayım tarihi','Ürün adı','Miktar','Birim','Klasör','Görsel sayısı']];
+  for(const u of secim){
+    tablo.push([u.no,u.kres,u.gun,u.ad,u.miktar,u.birim,u.klasor,u.files.length]);
+  }
+  const metin=tablo.map(row=>row.map(csvAlan).join(';')).join('\r\n')+'\r\n';
+  return new File(['\uFEFF',metin],'SAYIM_LISTESI.csv',{type:'text/csv;charset=utf-8'});
+}
+async function fotoZip(secim){
+  const files=[sayimListesi(secim),...secim.flatMap(u=>u.files)];
+  const parts=[], index=[], enc=new TextEncoder();
+  let offset=0;
+  const table=Uint32Array.from({length:256},(_,n)=>{
+    for(let i=0;i<8;i++) n=(n>>>1)^((n&1)?0xedb88320:0);
+    return n;
+  });
+  function header(...values){
+    const bytes=new Uint8Array(values.reduce((n,x)=>n+(Array.isArray(x)?4:2),0));
+    const v=new DataView(bytes.buffer);
+    let p=0;
+    for(const x of values){
+      if(Array.isArray(x)){v.setUint32(p,x[0],true); p+=4;}
+      else {v.setUint16(p,x,true); p+=2;}
+    }
+    return bytes;
+  }
+  if(files.length>=65535) throw Error();
+  for(const [i,file] of files.entries()){
+    const name=enc.encode(i===0?file.name:file.name.split('__')[0]+'/'+file.name);
+    let crc=-1;
+    for(const x of new Uint8Array(await file.arrayBuffer())) crc=(crc>>>8)^table[(crc^x)&255];
+    const common=[20,2048,0,0,33,[~crc],[file.size],[file.size],name.length,0];
+    const local=header([0x04034b50],...common);
+    parts.push(local,name,file);
+    index.push(header([0x02014b50],20,...common,0,0,0,[0],[offset]),name);
+    offset+=local.length+name.length+file.size;
+    if(offset>=0xffffffff) throw Error();
+  }
+  const size=index.reduce((n,x)=>n+x.length,0);
+  return new Blob([...parts,...index,header([0x06054b50],0,0,files.length,files.length,[size],[offset],0)],{type:'application/zip'});
+}
+
+function sayimTarihi(x){
+  if(Number.isFinite(x.ts)){
+    const parts=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Istanbul',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(x.ts)).split('/');
+    return parts.reverse().join('-');
+  }
+  return /^\d{4}-\d{2}-\d{2}$/.test(x.tarih)?x.tarih:'';
+}
+function sayimGruplari(rows){
+  const groups=new Map();
+  rows.forEach((x,i)=>{
+    const okul=(x.kres||'Kreş belirtilmemiş').trim().replace(/\s+/g,' ').toLocaleUpperCase('tr-TR');
+    const date=sayimTarihi(x);
+    const key=JSON.stringify([okul,date]);
+    const gun=date?date.split('-').reverse().join('.'):'TARİH YOK';
+    if(!groups.has(key)) groups.set(key,{date,okul,baslik:okul+' '+gun+' SAYIMI',rows:[]});
+    groups.get(key).rows.push({...x,tarih:date,klasor:String(i+1).padStart(4,'0')});
+  });
+  return [...groups.values()].sort((a,b)=>b.date.localeCompare(a.date)||a.okul.localeCompare(b.okul,'tr'));
+}
+function grupSec(groups){
+  const menu=document.createElement('dialog');
+  menu.style.cssText='margin:auto;width:94%;max-width:440px;max-height:85vh;overflow:auto;border:0;border-radius:16px;padding:18px;color:#163047';
+  menu.innerHTML='<h3>Kreş ve sayım tarihi seçin</h3><p style="margin:10px 0">Her sayım ayrı bir ZIP dosyasına kaydedilir.</p>';
+  for(const g of groups){
+    const btn=document.createElement('button');
+    const count=g.rows.reduce((n,x)=>n+[x.foto1,x.foto2,x.foto3].filter(Boolean).length,0);
+    btn.style.cssText='display:block;width:100%;text-align:left;background:#e6f4fa;color:#104461;white-space:pre-line;font-size:15px;padding:14px;border:0;border-radius:10px;margin-bottom:9px;line-height:1.5';
+    btn.textContent=g.baslik+'\n'+g.rows.length+' ürün · '+count+' fotoğraf · '+g.rows.filter(x=>!x.aktarildi).length+' ürün bekliyor';
+    btn.onclick=()=>{menu.close();aktarimSec(g.rows,g.baslik,groups);};
+    menu.append(btn);
+  }
+  const close=document.createElement('button');
+  close.style.cssText='width:100%;padding:12px;border:0;border-radius:8px;background:#475569;color:white;font-size:16px';
+  close.textContent='Kapat';
+  close.onclick=()=>menu.close();
+  menu.append(close);
+  menu.onclose=()=>menu.remove();
+  document.body.append(menu);
+  menu.showModal();
+}
+
+async function disaAktar(){
+  if(!DB.db) return;
+  var hepsi = await dbOzet();
+  if(!hepsi.length){ toast("Arşivde ürün yok", 1); return; }
+
+  const groups=sayimGruplari(hepsi);
+  if(groups.length===1) aktarimSec(groups[0].rows,groups[0].baslik,groups);
+  else grupSec(groups);
+}
+let hazirlaniyor=false;
+async function aktarimSec(hepsi,baslik,groups){
+  if(hazirlaniyor)return;
+  hazirlaniyor=true;
+  const aktar=document.getElementById('aktarBtn');
+  const metin=aktar.textContent;
+  aktar.disabled=true;
+  aktar.textContent="Fotoğraflar hazırlanıyor…";
+  try {await aktarimHazirla(hepsi,baslik,groups);}
+  catch(e){toast("Aktarım hazırlanamadı. Tekrar deneyin.",1);}
+  finally{hazirlaniyor=false;aktar.disabled=false;aktar.textContent=metin;}
+}
+async function aktarimHazirla(hepsi,baslik,groups){
+  // Fotoğrafları senkron olarak File objelerine çevir (fetch yok!)
+  var dosyalar = [], hatali=0, urunler=[], eksik=[];
+  for(var i=0; i<hepsi.length; i++){
+    const row=hepsi[i];
+    const found=await dbTek(row.id);
+    if(!found)throw Error("Kayıt bulunamadı");
+    var x={...found,klasor:row.klasor,tarih:row.tarih};
+    var siraKod=x.klasor||String(i+1).padStart(4,'0');
+    const ad=Array.from((x.ad||'').normalize('NFC').toLocaleUpperCase('tr-TR').replace(/[^\p{L}\p{N}]+/gu,'_').replace(/^_+|_+$/g,'')).slice(0,40).join('').replace(/_+$/,'');
+    const miktar=Number.isFinite(+x.miktar)&&+x.miktar>0?String(+x.miktar).replace('.',','):'';
+    const birim=String(x.birim||'').trim().toLocaleUpperCase('tr-TR').replace(/[^\p{L}\p{N}]/gu,'');
+    const klasor=[siraKod,ad,miktar||'MİKTAR_YOK',birim].filter(Boolean).join('_');
+    var setFoto=[], etiketler = ['1_on','2_barkod','3_skt'];
+    var fotolar = [x.foto1, x.foto2, x.foto3];
+    for(var j=0; j<3; j++){
+      if(!fotolar[j]) continue;
+      try {
+        var blob = dataURLtoBlob(fotolar[j]);
+        var kresKisa = (x.kres||"").replace(/\s+/g,"_").slice(0,15);
+        var dosyaAdi = (kresKisa?kresKisa+"_":"") + "urun" + x.no + "_" + etiketler[j] + "_" + x.tarih;
+        setFoto.push(new File([blob], klasor+'__'+dosyaAdi+(x.id?'_'+String(x.id).replace(/[^a-zA-Z0-9_-]/g,''):'')+'.jpg', {type:"image/jpeg"}));
+      } catch(e){ hatali++; }
+    }
+    if(setFoto.length!==3) eksik.push((x.kres||'')+' #'+x.no);
+    urunler.push({no:siraKod,kres:x.kres||'',gun:x.tarih.split('-').reverse().join('.'),ad:x.ad||'',miktar,birim,klasor,done:x.aktarildi,files:setFoto}); dosyalar.push(...setFoto);
+  }
+
+  if(!urunler.length){ toast("Aktarılacak kayıt yok", 1); return; }
+
+
+  const panel=document.createElement('dialog');
+  panel.style.cssText='margin:auto;width:92%;max-width:400px;max-height:85vh;overflow:auto;border:0;border-radius:16px;padding:20px;color:#163047';
+  panel.innerHTML='<h3>Fotoğraf aktarımı</h3><p style="margin:10px 0"></p><div role="status" style="color:#984300"></div>';
+  panel.querySelector('h3').textContent=baslik;
+  panel.querySelector('p').textContent=urunler.length+' ürün · '+dosyalar.length+' fotoğraf · ZIP içinde miktar ve birimleri gösteren SAYIM_LISTESI.csv bulunur. ZIP dosyasını telefonun İndirilenler klasöründen paylaşın. Bilgisayarda kontrol ettikten sonra arşivden aktarıldı olarak işaretleyin.'+(hatali?' Okunamayan fotoğraf sayısı '+hatali:'');
+  if(eksik.length){
+    const uyari=document.createElement('p');
+    uyari.style.color='#982800';
+    uyari.textContent='Üç fotoğrafı tamamlanmamış kayıtlar var. Aktarmadan önce kontrol edin. '+eksik.join(', ');
+    panel.append(uyari);
+  }
+  const bilgi=panel.querySelector('div');
+  function dugme(label,action,color='#075985'){
+    const btn=document.createElement('button');
+    btn.type='button';
+    btn.style.cssText='display:block;width:100%;padding:13px;margin-top:8px;border:0;border-radius:10px;color:white;font-size:16px;background:'+color;
+    btn.textContent=label;
+    btn.onclick=action;
+    panel.append(btn);
+    return btn;
+  }
+  function paylas(files){
+    return async ()=>{
+      bilgi.textContent='';
+      try{
+        if(!navigator.share || (navigator.canShare && !navigator.canShare({files}))) throw Error();
+        await navigator.share({files});
+        bilgi.textContent='Sonraki gruptan önce bilgisayara gelen dosyaları kontrol edin.';
+      }catch(e){
+        bilgi.textContent=e.name==='AbortError'?'Paylaşım iptal edildi.':'Bu seçim paylaşılamadı. Küçük bir grup seçin veya ZIP indirin.';
+      }
+    };
+  }
+  function zipButonu(label,secim){
+  const zip=dugme(label,async ()=>{
+    zip.disabled=true;
+    bilgi.textContent='ZIP hazırlanıyor…';
+    try{
+      const url=URL.createObjectURL(await fotoZip(secim));
+      const link=document.createElement('a');
+      link.href=url;
+      link.download=baslik+(secim.length<urunler.length?' - AKTARILMAYANLAR':'')+'.zip';
+      panel.append(link);
+      link.click();
+      link.remove();
+      setTimeout(()=>URL.revokeObjectURL(url),60000);
+      bilgi.textContent='Telefonunuzun İndirilenler klasörünü kontrol edin.';
+    }catch(e){bilgi.textContent='ZIP hazırlanamadı. Grupları ayrı ayrı paylaşın.';}
+    finally{zip.disabled=false;}
+  },'#08735b');
+  }
+  const kalan=urunler.filter(u=>!u.done);
+  if(kalan.length) zipButonu('Aktarılmayanları ZIP indir ('+kalan.reduce((n,u)=>n+u.files.length,0)+' fotoğraf)',kalan);
+  zipButonu('Tümünü ZIP indir ('+dosyalar.length+' fotoğraf)',urunler);
+  for(let i=0;i<urunler.length;i+=3){
+    const grup=urunler.slice(i,i+3);
+    const files=grup.flatMap(u=>u.files);
+    if(!files.length) continue;
+    dugme('Grup '+(i/3+1)+' · Sıra '+grup.map(u=>'#'+u.no).join(', ')+' · '+files.length+' fotoğraf',paylas(files));
+  }
+  if(urunler.length>3 && dosyalar.length) dugme('Tümünü paylaş ('+dosyalar.length+')',paylas(dosyalar));
+  if(groups.length>1) dugme('Başka sayım seç',()=>{panel.close();grupSec(groups);});
+  dugme('Kapat',()=>panel.close(),'#475569');
+  panel.onclose=()=>panel.remove();
+  document.body.append(panel);
+  panel.showModal();
+}
+
+// === Başlat ===
+dbAc().then(function(){
+  // Önceki durumu geri yükle (kamera açılınca sayfa yenilenirse)
+  durumYukle();
+  arsivYukle();
+}).catch(function(e){
+  toast("Veritabanı açılamadı: " + e.message, 1);
+});
+</script>
+</body>
+</html>
+
+
+

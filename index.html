@@ -3717,7 +3717,17 @@ async function senkKur(){
 }
 function hesapla(){
   KALAN={};
-  for(const h of V.hareketler){ if(!h.lotId) continue; KALAN[h.lotId]=yuvarla((KALAN[h.lotId]||0)+(h.miktar||0)); }
+  for(const h of V.hareketler){ if(!h.lotId) continue;
+    var m = h.miktar||0;
+    /* Birim çevirimi: sayimBirim varsa ve ihale biriminden farklıysa ambalajNet ile çevir */
+    if(h.sayimBirim && h.ambalajNet){
+      var u = urunBul(h.barkod);
+      var ihaleBrm = u && u.ihaleBirim ? ihaleBirimNorm(u.ihaleBirim) : (u && u.birim ? ihaleBirimNorm(u.birim) : "");
+      var girisBrm = ihaleBirimNorm(h.sayimBirim);
+      if(ihaleBrm && girisBrm && girisBrm !== ihaleBrm){ m = yuvarla(m * h.ambalajNet); }
+    }
+    KALAN[h.lotId]=yuvarla((KALAN[h.lotId]||0)+m);
+  }
 }
 const kalanOf = id => KALAN[id]||0;
 const aktifKres = () => V.ayar.aktifKres;
@@ -5525,10 +5535,11 @@ function syCiz(){
       <div class="fg"><label class="f">Mal kabul ilişkisi<select id="sy_mk"><option value="">Seçiniz</option><option value="once">Mal kabulden önce</option><option value="sirasinda">Mal kabul sırasında</option><option value="sonra">Mal kabulden sonra</option></select></label><label class="f">Mal kabul tarihi<input id="sy_mkT" inputmode="numeric" placeholder="gg.aa.yyyy" style="font-size:16px"></label></div>
       <div class="fg"><label class="f">Üretim ilişkisi<select id="sy_ur"><option value="">Seçiniz</option><option value="once">Üretimden önce</option><option value="sirasinda">Üretim sırasında</option><option value="sonra">Üretimden sonra</option></select></label><label class="f">Üretim tarihi<input id="sy_urT" inputmode="numeric" placeholder="gg.aa.yyyy" style="font-size:16px"></label></div>
       <button class="btn primary" id="syBasla">Sayımı başlat</button></div>
-      <div class="card"><h3>Geçmiş sayımlar</h3>${V.sayimlar.filter(x=>x.kres===aktifKres()).length?`<div class="tw"><table class="rt"><thead><tr><th>Tarih</th><th>Sayan</th><th>Zamanlama</th><th class="r">Kalem</th><th class="r">Farklı kalem</th><th class="r">Fark tutarı</th><th></th></tr></thead><tbody>${V.sayimlar.filter(x=>x.kres===aktifKres()).slice().reverse().map(x=>{const zl=syZamanlamaEtiket(x);return `<tr><td><b>${trTarih(sayimTarih(x))}</b>${(x.bit||"").slice(0,10)!==sayimTarih(x)?`<div class="small muted">bitiş ${trTarihSaat(x.bit)}</div>`:""}</td><td>${esc(x.sayan||"")}</td><td class="small">${zl?esc(zl):'<span class="muted">—</span>'}</td><td class="r">${x.satirlar.length}</td><td class="r">${x.satirlar.filter(r=>r.fark).length}</td><td class="r ${x.farkTutar<0?"neg":""}">${tl(x.farkTutar)}</td><td class="act"><button class="btn sm" data-tut="${x.id}">Tutanak${(x.belgeIds||[]).length?" 📷":""}</button> ${x.yalnizKayit?'<span class="pill gh">yalnız kayıt</span>':`<button class="btn sm gold" data-ek="${x.id}">➕ Ekle</button>`}</td></tr>`;}).join("")}</tbody></table></div>`:'<div class="empty">Bu kreşte henüz sayım yapılmadı</div>'}</div>`;
+      <div class="card"><h3>Geçmiş sayımlar</h3>${V.sayimlar.filter(x=>x.kres===aktifKres()).length?`<div class="tw"><table class="rt"><thead><tr><th>Tarih</th><th>Sayan</th><th>Zamanlama</th><th class="r">Kalem</th><th class="r">Farklı kalem</th><th class="r">Fark tutarı</th><th></th></tr></thead><tbody>${V.sayimlar.filter(x=>x.kres===aktifKres()).slice().reverse().map(x=>{const zl=syZamanlamaEtiket(x);return `<tr><td><b>${trTarih(sayimTarih(x))}</b>${(x.bit||"").slice(0,10)!==sayimTarih(x)?`<div class="small muted">bitiş ${trTarihSaat(x.bit)}</div>`:""}</td><td>${esc(x.sayan||"")}</td><td class="small">${zl?esc(zl):'<span class="muted">—</span>'}</td><td class="r">${x.satirlar.length}</td><td class="r">${x.satirlar.filter(r=>r.fark).length}</td><td class="r ${x.farkTutar<0?"neg":""}">${tl(x.farkTutar)}</td><td class="act"><button class="btn sm" data-tut="${x.id}">Tutanak${(x.belgeIds||[]).length?" 📷":""}</button> ${x.yalnizKayit?'<span class="pill gh">yalnız kayıt</span>':`<button class="btn sm gold" data-ek="${x.id}">➕ Ekle</button>`} <button class="btn sm danger" data-sysil="${x.id}">🗑️ Sil</button></td></tr>`;}).join("")}</tbody></table></div>`:'<div class="empty">Bu kreşte henüz sayım yapılmadı</div>'}</div>`;
     $("#syBasla").onclick=()=>{ SY.hedef={}; SY.grup=null; SY.son=null; V.aktifSayim={id:uid("s"),kres:aktifKres(),bas:new Date().toISOString(),sayan:$("#sy_sayan").value.trim(),not:$("#sy_not").value.trim(),malKabul:$("#sy_mk").value||"",malKabulTarih:$("#sy_mkT").value.trim()||"",uretim:$("#sy_ur").value||"",uretimTarih:$("#sy_urT").value.trim()||"",sayilan:{},log:[]}; kaydet(); syCiz(); setTimeout(()=>SY.kam&&SY.kam.ac(),50); };
     $$("[data-tut]",gv).forEach(b=>b.onclick=()=>syTutanak(V.sayimlar.find(x=>x.id===b.dataset.tut)));
     $$("[data-ek]",gv).forEach(b=>b.onclick=()=>syEkBaslat(b.dataset.ek));
+    $$("[data-sysil]",gv).forEach(b=>b.onclick=()=>sayimSil(b.dataset.sysil));
     return;
   }
   if(s.kres!==aktifKres()){ ust.innerHTML=""; gv.innerHTML=`<div class="banner">Devam eden sayım <b>${esc(s.kres)}</b> için. Sayıma dönmek için soldan o kreşi seçin.</div>`; return; }
@@ -5701,6 +5712,22 @@ function syTablo(){
   $$("#syTablo tr[data-b]").forEach(tr=>tr.onclick=()=>syMiktarDuzenle(tr.dataset.b));
   $$("#syTablo [data-cikar]").forEach(b=>b.onclick=e=>{ e.stopPropagation(); syCikar(b.dataset.cikar); });
   $$("#syTablo [data-elle]").forEach(b=>b.onclick=e=>{ e.stopPropagation(); SY.son={barkod:b.dataset.elle,lotId:null}; if(!s.sayilan[b.dataset.elle]) s.sayilan[b.dataset.elle]={barkod:b.dataset.elle,lotId:null,miktar:0}; sySonCiz(); syTablo(); const i=$("#sySay"); i&&i.select(); });
+}
+async function sayimSil(sayimId){
+  const s=V.sayimlar.find(x=>x.id===sayimId);
+  if(!s) { toast("Sayım bulunamadı",1); return; }
+  const tarih=trTarih(sayimTarih(s));
+  const kalem=s.satirlar?s.satirlar.length:0;
+  if(!await onayla(`<b>${esc(s.kres)}</b> kreşinin <b>${tarih}</b> tarihli sayımı silinecek.<br><br>• ${kalem} kalem sayım satırı<br>• İlgili tüm stok hareketleri (SAYIM farkları)<br><br><b style="color:#dc2626">Bu işlem geri alınamaz.</b>`,"Sayımı sil")) return;
+  /* Sayımın grup ID'siyle bağlı h: kayıtlarını sil */
+  if(s.grup){ V.hareketler=V.hareketler.filter(h=>h.grup!==s.grup); }
+  /* Ekleme (ekler) varsa onların grup ID'lerini de sil */
+  if(s.ekler&&s.ekler.length){ for(const ek of s.ekler){ if(ek.grup) V.hareketler=V.hareketler.filter(h=>h.grup!==ek.grup); } }
+  /* s: kaydını sil */
+  V.sayimlar=V.sayimlar.filter(x=>x.id!==sayimId);
+  hesapla(); kaydet();
+  toast("Sayım silindi: "+tarih);
+  syCiz();
 }
 async function syBitir(){
   const s=V.aktifSayim; const r=sySatirlar(); const okut=r.filter(x=>x.okutuldu);

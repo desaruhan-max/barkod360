@@ -651,7 +651,7 @@ img[data-g],.dlg img{cursor:zoom-in}
 <!-- ============ STOK ============ -->
 <section class="tab" id="tab-stok">
   <div class="sec-h"><h2>Stok Durumu</h2><span class="kr" data-kres></span>
-    <div class="sp"><button class="btn sm" id="stCsvR">Excel (resimli)</button><button class="btn sm" id="stCsv">Excel (resimsiz)</button><button class="btn sm" id="stYaz">Yazdır</button></div></div>
+    <div class="sp"><button class="btn sm primary" id="stIhaleEsle">📋 İhale Eşleştir</button><button class="btn sm" id="stCsvR">Excel (resimli)</button><button class="btn sm" id="stCsv">Excel (resimsiz)</button><button class="btn sm" id="stYaz">Yazdır</button></div></div>
   <div class="toolbar">
     <input type="search" id="stAra" placeholder="Ürün, marka, barkod ara…">
     <select id="stGrup"></select>
@@ -1318,6 +1318,26 @@ function ihaleStandartBirim(urunAdi){
   const k = ihaleKalemBul(urunAdi);
   if(!k) return null;
   return (k.birim||"").toUpperCase();
+}
+/* Birim yazımını standartlaştırır: "kg","KG","Kg" → "KG"; "sıvı yağ lt","LT","litre" → "LT" vb. */
+function ihaleBirimNorm(b){
+  if(!b) return "";
+  b = b.toString().trim().toLocaleLowerCase("tr-TR");
+  const MAP = {
+    "kg":"KG","kilo":"KG","kilogram":"KG",
+    "g":"G","gr":"G","gram":"G",
+    "adet":"ADET","ad":"ADET","tane":"ADET","kova":"ADET",
+    "koli":"KOLİ","kolı":"KOLİ",
+    "paket":"PAKET","pkt":"PAKET",
+    "lt":"LT","litre":"LT","l":"LT","lİtre":"LT",
+    "ml":"ML","mililitre":"ML",
+    "kutu":"KUTU",
+    "şişe":"ŞİŞE","sise":"ŞİŞE",
+    "kavanoz":"KAVANOZ",
+    "teneke":"TENEKE",
+    "bağ":"BAĞ","bag":"BAĞ"
+  };
+  return MAP[b] || b.toLocaleUpperCase("tr-TR");
 }
 /* İhale yükleme fonksiyonu */
 async function ihaleYukleJson(data){
@@ -3573,7 +3593,7 @@ const ARSIV = {
 };
 
 function bosVeri(){ return {surum:1, urunler:{}, lotlar:{}, hareketler:[], sayimlar:[], sevkler:[], islemler:[], kullanimlar:[], menuler:[], aktifSayim:null, sayimBekleyen:{},
-  ayar:{aktifKres:KRESLER[0], tedarikciler:TEDARIKCI_VARSAYILAN.slice(), sonYedek:null, icKodSayac:1}}; }
+  ayar:{aktifKres:KRESLER[0], tedarikciler:TEDARIKCI_VARSAYILAN.slice(), sonYedek:null, icKodSayac:1, takmaAdlar:{}}}; }
 let V = bosVeri();
 // Her kreşin yarım sayımı ayrı tutulur: kreş değişince açık sayım bekletmeye alınır, yeni kreşin bekleyen sayımı açılır
 function sayimKresAyarla(){ V.sayimBekleyen=V.sayimBekleyen||{}; const k=V.ayar.aktifKres;
@@ -3745,6 +3765,272 @@ function urunBul(kod){ if(!kod) return null; if(V.urunler[kod]) return V.urunler
 /* 2026 ihale listesi (SATINALMA360) – 171 kalem: [grup, sıra, kalem, birim] */
 const IHALE_KALEMLERI=[["Muhtelif Gıda",1,"UN","KG"],["Muhtelif Gıda",2,"BULGUR (PİLAVLIK)","KG"],["Muhtelif Gıda",3,"İRMİK","KG"],["Muhtelif Gıda",4,"ERİŞTE ÇEŞİTLERİ","KG"],["Muhtelif Gıda",5,"LİMON SUYU (1 LT)","ADET"],["Muhtelif Gıda",6,"MAKARNA ÇEŞİTLERİ","KG"],["Muhtelif Gıda",7,"SİRKE (1 LT )","ADET"],["Muhtelif Gıda",8,"ŞEHRİYE ÇEŞİTLERİ","KG"],["Muhtelif Gıda",9,"KIRMIZI MERCİMEK","KG"],["Muhtelif Gıda",10,"PİRİNÇ BALDO","KG"],["Muhtelif Gıda",11,"TOZ ŞEKER","KG"],["Muhtelif Gıda",12,"DOMATES SALÇASI (5 KG)","ADET"],["Muhtelif Gıda",13,"NOHUT (10 MM)","KG"],["Muhtelif Gıda",14,"BARBUNYA","KG"],["Muhtelif Gıda",15,"BİBER SALÇASI (5 KG)","ADET"],["Muhtelif Gıda",16,"KURU FASULYE (İspir 10 mm)","KG"],["Muhtelif Gıda",17,"NAR EKŞİSİ 250 ML","ADET"],["Muhtelif Gıda",18,"YUMURTA (30’LU)","KOLİ"],["Muhtelif Gıda",19,"KURU NANE (1 KG)","KG"],["Muhtelif Gıda",20,"TOZ KIRMIZIBİBER(1 KG)","KG"],["Muhtelif Gıda",21,"SEBZE ÇEŞNİ (5 KG)","ADET"],["Muhtelif Gıda",22,"KEKİK (1 KG)","KG"],["Muhtelif Gıda",23,"PUL BİBER (1 KG)","KG"],["Muhtelif Gıda",24,"KARABİBER(1 KG)","KG"],["Muhtelif Gıda",25,"TUZ PAKET SOFRALIK 750 GR","PAKET"],["Muhtelif Gıda",26,"TURŞU KARIŞIK (10 KG)","ADET"],["Muhtelif Gıda",27,"AYÇİÇEK YAĞI 18 LT","ADET"],["Muhtelif Gıda",28,"MANTAR KONSERVESİ (2.650 GR)","ADET"],["Muhtelif Gıda",29,"ET BULYON (5 KG)","ADET"],["Muhtelif Gıda",30,"MARGARİN","KG"],["Muhtelif Gıda",31,"SOYA SOSU (1 LT)","ADET"],["Muhtelif Gıda",32,"DONUK MANTI","KG"],["Muhtelif Gıda",33,"KORİ","KG"],["Muhtelif Gıda",34,"KETÇAP (5 KG)","ADET"],["Muhtelif Gıda",35,"MAYONEZ (5 KG)","ADET"],["Muhtelif Gıda",36,"SANAYİ TİPİ STREÇ FİLM","ADET"],["Muhtelif Gıda",37,"MEYVE SUYU (200 ML)","ADET"],["Muhtelif Gıda",38,"KİMYON","KG"],["Muhtelif Gıda",39,"BUĞDAY","KG"],["Muhtelif Gıda",40,"FINDIK","KG"],["Muhtelif Gıda",41,"FISTIK","KG"],["Muhtelif Gıda",42,"KUŞÜZÜM","KG"],["Muhtelif Gıda",43,"KURU ÜZÜM","KG"],["Muhtelif Gıda",44,"KAYISI","KG"],["Muhtelif Gıda",45,"İNCİR","KG"],["Muhtelif Gıda",46,"BADEM","KG"],["Muhtelif Gıda",47,"KURU BİBERİYE","KG"],["Muhtelif Gıda",48,"KURU REYHAN","KG"],["Muhtelif Gıda",49,"KARANFİL","KG"],["Muhtelif Gıda",50,"TAVUK BULYON (5 KG)","ADET"],["Muhtelif Gıda",51,"CEVİZ İÇİ","KG"],["Muhtelif Gıda",52,"YEŞİL MERCİMEK","KG"],["Muhtelif Gıda",53,"VANİLYA","KG"],["Muhtelif Gıda",54,"KARBONAT","KG"],["Muhtelif Gıda",55,"SUMAK","KG"],["Muhtelif Gıda",56,"SÜT (1 KG)","ADET"],["Muhtelif Gıda",57,"BEYAZ PEYNİR","KG"],["Muhtelif Gıda",58,"KREMA (1LT)","ADET"],["Muhtelif Gıda",59,"TEREYAĞI (1 KG)","ADET"],["Muhtelif Gıda",60,"YOĞURT 9 KG","ADET"],["Muhtelif Gıda",61,"AYRAN 200 ML","ADET"],["Muhtelif Gıda",62,"KAŞAR PEYNİRİ (2 KG)","PAKET"],["Muhtelif Gıda",63,"3 GÖZLÜ KAP","ADET"],["Muhtelif Gıda",64,"3 GÖZLÜ KAP İÇİN KAPATMA STREÇİ","KG"],["Muhtelif Gıda",65,"TOZ ZERDEÇAL","KG"],["Muhtelif Gıda",66,"TOZ ZENCEFİL","KG"],["Muhtelif Gıda",67,"HIŞIR POŞET ( BÜYÜK BOY)","KG"],["Muhtelif Gıda",68,"ZEYTİN YAĞI 5 LT","ADET"],["Muhtelif Gıda",69,"TOZ FISTIK 30 g","ADET"],["Muhtelif Gıda",70,"HAŞHAŞ (1000g)","ADET"],["Muhtelif Gıda",71,"KAKAO 100 GR","ADET"],["Muhtelif Gıda",72,"NİŞASTA 200 GR","ADET"],["Muhtelif Gıda",73,"SUSAM","KG"],["Muhtelif Gıda",74,"MISIR UNU","KG"],["Muhtelif Gıda",75,"SÜZME YOĞURT 400 GR","ADET"],["Muhtelif Gıda",76,"YUFKA PAKET (1 KG)","PAKET"],["Muhtelif Gıda",77,"PATLAMIŞ MISIR (ÇİĞ) 1000 GR","ADET"],["Muhtelif Gıda",78,"KREM ŞANTİ 75 GR","ADET"],["Muhtelif Gıda",79,"MAHLEP 50 GR","ADET"],["Muhtelif Gıda",80,"KURU MAYA 100 GR","ADET"],["Muhtelif Gıda",81,"IHLAMUR","KG"],["Muhtelif Gıda",82,"PETİBÖR BİSKÜVİ 1000 GR","ADET"],["Muhtelif Gıda",83,"DAMLA ÇİKOLATA 250 GR","ADET"],["Muhtelif Gıda",84,"SÜT KREMASI (200 ML)","ADET"],["Muhtelif Gıda",85,"PASTACI KREMASI 156 GR","ADET"],["Muhtelif Gıda",86,"ÇÖREK OTU","KG"],["Muhtelif Gıda",87,"GALETA UNU 250 GR","ADET"],["Muhtelif Gıda",88,"EV TARHANASI","KG"],["Muhtelif Gıda",89,"HİNDİSTAN CEVİZİ","KG"],["Muhtelif Gıda",90,"HAMUR KABARTMA TOZU 10 GR","ADET"],["Muhtelif Gıda",91,"TOZ TARÇIN 45 GR","ADET"],["Muhtelif Gıda",92,"LİMON TUZU 1000 GR","ADET"],["Muhtelif Gıda",93,"TURŞU SALATALIK 680 GR","ADET"],["Muhtelif Gıda",94,"DİLİM KAŞAR 1500 GR","ADET"],["Muhtelif Gıda",95,"SİYAH ZEYTİN","KG"],["Muhtelif Gıda",96,"DİLİM YEŞİL ZEYTİN 345 GR","ADET"],["Muhtelif Gıda",97,"DİLİM SİYAH ZEYTİN 345 GR","ADET"],["Muhtelif Gıda",98,"ZEYTİN EZMESİ 340 GR","ADET"],["Muhtelif Gıda",99,"YEŞİL ZEYTİN","KG"],["Muhtelif Gıda",100,"KAKAOLU FINDIK KREMASI 400 GR","ADET"],["Muhtelif Gıda",101,"BAL 850 GR","ADET"],["Muhtelif Gıda",102,"KAYISI REÇELİ 800 GR","ADET"],["Muhtelif Gıda",103,"ÇİLEK REÇELİ 800 GR","ADET"],["Muhtelif Gıda",104,"VİŞNE REÇELİ 800 GR","ADET"],["Muhtelif Gıda",105,"ALÜMİNYUM FOLYO (BÜYÜK BOY)","ADET"],["Muhtelif Gıda",106,"TAHİN (550 GR)","ADET"],["Muhtelif Gıda",107,"PİŞİRME KAĞIDI","ADET"],["Muhtelif Gıda",108,"PEKMEZ (550 GR)","ADET"],["Muhtelif Gıda",109,"BUZDOLABI POŞETİ","PAKET"],["Muhtelif Gıda",110,"PUDRA ŞEKERİ","KG"],["Muhtelif Gıda",111,"KREMA YAĞI","KG"],["Muhtelif Gıda",112,"DAMLA DROP ÇİKOLATA (BEYAZ)","KG"],["Muhtelif Gıda",113,"YAŞ MAYA (500 GR)","ADET"],["Muhtelif Gıda",114,"STERİL KİLİTLİ NUMUNE POŞETİ","ADET"],["Et ve Et Ürünleri",1,"DANA KUŞBAŞI (BUT)","KG"],["Et ve Et Ürünleri",2,"DANA DÖŞ (KIYMALIK)","KG"],["Et ve Et Ürünleri",3,"DANA CİĞER","KG"],["Et ve Et Ürünleri",4,"PİŞMİŞ TAVUK DÖNER (2,5 kg’lık)","ADET"],["Et ve Et Ürünleri",5,"TAVUK GÖĞÜS (DERİSİZ)","KG"],["Et ve Et Ürünleri",6,"TAVUK İNCİK","KG"],["Et ve Et Ürünleri",7,"TAVUK BUT","KG"],["Et ve Et Ürünleri",8,"TAVUK SCHNİTZEL","KG"],["Et ve Et Ürünleri",9,"TAVUK KUŞBAŞI(BUT)","KG"],["Meyve-Sebze",1,"DOMATES(YEMEKLİK)","KG"],["Meyve-Sebze",2,"SALATALIK(ÇENGELKÖY)","KG"],["Meyve-Sebze",3,"KIRMIZILAHANA","KG"],["Meyve-Sebze",4,"TAZE SOĞAN","KG"],["Meyve-Sebze",5,"DONUK YEŞİL FASULYE 2,5 KG","ADET"],["Meyve-Sebze",6,"DONUK ISPANAK 2,5 KG","ADET"],["Meyve-Sebze",7,"LİMON","KG"],["Meyve-Sebze",8,"MAYDANOZ (250 GR-300 GR)","ADET"],["Meyve-Sebze",9,"KURU SOĞAN (İRİ)","KG"],["Meyve-Sebze",10,"HAVUÇ","KG"],["Meyve-Sebze",11,"KABAK","KG"],["Meyve-Sebze",12,"SOYULMUŞ DİLİMLENMİŞ PATATES","KG"],["Meyve-Sebze",13,"PATLICAN","KG"],["Meyve-Sebze",14,"PORTAKAL","KG"],["Meyve-Sebze",15,"MANDALİNA","KG"],["Meyve-Sebze",16,"KAPYA BİBER","KG"],["Meyve-Sebze",17,"ÇARLİSTON BİBER","KG"],["Meyve-Sebze",18,"ELMA","KG"],["Meyve-Sebze",19,"ARMUT","KG"],["Meyve-Sebze",20,"DEREOTU (250 GR-300 GR)","ADET"],["Meyve-Sebze",21,"DOLMALIK BİBER","KG"],["Meyve-Sebze",22,"SARIMSAK","KG"],["Meyve-Sebze",23,"DONUK KARNABAHAR 2,5 KG","ADET"],["Meyve-Sebze",24,"DONUK BEZELYE 2,5 KG","ADET"],["Meyve-Sebze",25,"DONUK BROKOLİ 2,5 KG","ADET"],["Meyve-Sebze",26,"MUZ","KG"],["Meyve-Sebze",27,"KEREVİZ","KG"],["Meyve-Sebze",28,"DONUK MISIR (5 KG)","ADET"],["Meyve-Sebze",29,"DONUK PIRASA (2,5 KG)","ADET"],["Meyve-Sebze",30,"ŞEFTALİ","KG"],["Meyve-Sebze",31,"KAYISI","KG"],["Meyve-Sebze",32,"ÇERİ DOMATES","KG"],["Meyve-Sebze",33,"BAL KABAĞI","KG"],["Meyve-Sebze",34,"YER ELMASI","KG"],["Meyve-Sebze",35,"BEYAZ LAHANA","KG"],["Meyve-Sebze",36,"TAZE  FASULYE","KG"],["Meyve-Sebze",37,"KÖY BİBERİ","KG"],["Meyve-Sebze",38,"KARPUZ","KG"],["Meyve-Sebze",39,"KAVUN","KG"],["Meyve-Sebze",40,"TAZE ÜZÜM","KG"],["Meyve-Sebze",41,"MÜRDÜM ERİK","KG"],["Meyve-Sebze",42,"ÇİLEK","KG"],["Meyve-Sebze",43,"PATATES","KG"],["Ekmek Çeşitleri",1,"EKMEK (200 GR)","ADET"],["Ekmek Çeşitleri",2,"ROLL EKMEK","ADET"],["Ekmek Çeşitleri",3,"SANDVİÇ EKMEĞİ","ADET"],["Ekmek Çeşitleri",4,"TOST EKMEĞİ 500 GR","ADET"],["Ekmek Çeşitleri",5,"HAMBURGER EKMEĞİ 4'LÜ (340 GR)","ADET"]];
 function ihaleKelime(ad){ return katla(String(ad).replace(/\(.*?\)/g," ")).split(/[^A-Z0-9]+/).filter(w=>w&&!/^\d+$/.test(w)&&!["KG","GR","G","LT","ML","ADET","PAKET","LU","LI","CESITLERI","MM","BUYUK","BOY","ICIN"].includes(w)); }
+
+/* ── TAKMA AD (ALIAS) SİSTEMİ ──
+   Aşçılar/kullanıcılar ürünü farklı isimle yazabilir:
+   "sıvı yağ" → AYÇİÇEK YAĞI, "B.peynir" → BEYAZ PEYNİR, "K. Tozu" → KABARTMA TOZU,
+   "Kıyma" → DANA DÖŞ, "Kaşar" → KAŞAR PEYNİRİ
+   Arama sırası: 1) ürün adları  2) ihale kalem adları  3) takma adlar
+   Bulunamazsa → ihale listesi açılır, kullanıcı seçer, program o takma adı kaydeder
+   V.ayar.takmaAdlar = { "sivi yag": 26, "b.peynir": 56, ... }  (değer = IHALE_KALEMLERI dizin no)
+*/
+
+/* Takma ad kaydet: kullanıcının yazdığı metin → ihale kalemi dizin numarası */
+function takmaAdKaydet(metin, ihaleIdx){
+  if(!metin || ihaleIdx==null) return;
+  V.ayar.takmaAdlar = V.ayar.takmaAdlar || {};
+  V.ayar.takmaAdlar[katla(metin.trim())] = ihaleIdx;
+  kaydet();
+}
+
+/* Takma ad sil */
+function takmaAdSil(metin){
+  if(!V.ayar.takmaAdlar) return;
+  delete V.ayar.takmaAdlar[katla(String(metin).trim())];
+  kaydet();
+}
+
+/* İhale kalemi arama — 3 aşamalı:
+   1) Ürün veritabanında ad eşleştirme (ihaleKelime ile)
+   2) İhale kalem adlarında doğrudan arama
+   3) Kayıtlı takma adlarda arama
+   Dönüş: { idx: ihaleKalemIdx, kaynak: "urun"|"ihale"|"takmaAd" } veya null */
+function ihaleKalemiAra(metin){
+  if(!metin) return null;
+  const q = katla(String(metin).trim());
+  const qKel = ihaleKelime(metin);
+
+  /* 1) İhale kalem adlarında kelime eşleştirmesi */
+  if(qKel.length){
+    let enIyi = -1, enSkor = 0;
+    for(let i=0; i<IHALE_KALEMLERI.length; i++){
+      const kAd = IHALE_KALEMLERI[i][2];
+      const kKel = ihaleKelime(kAd);
+      if(!kKel.length) continue;
+      /* Girilen her kelime ihale kalem kelimelerinin birinin başıyla eşleşmeli */
+      const eslesme = qKel.filter(w => kKel.some(k => k.startsWith(w.slice(0,5)) || w.startsWith(k.slice(0,5))));
+      if(eslesme.length === qKel.length){
+        /* Tam eşleşme skoru: eşleşen kelime sayısı + tam eşleşme bonusu */
+        let skor = eslesme.length;
+        if(katla(kAd).includes(q)) skor += 10; /* tam metin içerme bonusu */
+        if(skor > enSkor){ enSkor = skor; enIyi = i; }
+      }
+    }
+    if(enIyi >= 0) return { idx: enIyi, kaynak: "ihale" };
+  }
+
+  /* 2) Ürün veritabanında ihale bağlantısı olan ürünlerle eşleştirme */
+  for(const u of Object.values(V.urunler)){
+    if(u.tanimsiz || !u.ad || !u.ihale) continue;
+    const uKel = ihaleKelime(u.ad);
+    if(!uKel.length || !qKel.length) continue;
+    if(qKel.every(w => uKel.some(k => k.startsWith(w.slice(0,5)) || w.startsWith(k.slice(0,5))))){
+      /* Bu ürünün ihale bağlantısından idx bul */
+      const [gr, sr] = u.ihale.split("/");
+      const idx = IHALE_KALEMLERI.findIndex(k => k[0]===gr && String(k[1])===String(sr));
+      if(idx >= 0) return { idx, kaynak: "urun" };
+    }
+  }
+
+  /* 3) Takma adlarda arama */
+  const tad = V.ayar.takmaAdlar || {};
+  if(tad[q] != null) return { idx: tad[q], kaynak: "takmaAd" };
+  /* Kısmi eşleşme: takma ad metninin tamamı sorgu içinde mi, ya da tersi */
+  for(const [anahtar, idx] of Object.entries(tad)){
+    if(q.includes(anahtar) || anahtar.includes(q)) return { idx, kaynak: "takmaAd" };
+  }
+
+  return null;
+}
+
+/* İhale kalemi seçtirme UI — eşleşme bulunamazsa kullanıcıya ihale listesi gösterilir
+   onSec(ihaleIdx) callback ile seçim bildirilir, takma ad otomatik kaydedilir */
+function ihaleKalemiSecdir(metin, onSec){
+  const kap = document.createElement("div");
+  kap.className = "modal-bg";
+  kap.style.cssText = "position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:16px";
+  const kutu = document.createElement("div");
+  kutu.style.cssText = "background:var(--card,#fff);border-radius:16px;width:100%;max-width:480px;max-height:85vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 12px 40px rgba(0,0,0,.25)";
+  kutu.innerHTML = `
+    <div style="padding:16px 20px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center">
+      <div>
+        <div style="font-weight:700;font-size:17px">📋 İhale Kalemi Eşleştir</div>
+        <div class="small muted" style="margin-top:4px">"${esc(metin)}" için ihale kalemi seç</div>
+      </div>
+      <button type="button" class="kapat-btn" style="border:0;background:none;font-size:24px;cursor:pointer;padding:4px 8px">✕</button>
+    </div>
+    <div style="padding:12px 20px 8px">
+      <input type="search" class="ih-ara" placeholder="🔍 İhale kalemi ara..." style="width:100%;font-size:16px;padding:10px 12px;border:2px solid var(--brand);border-radius:10px;box-sizing:border-box">
+    </div>
+    <div class="ih-liste" style="overflow:auto;flex:1;padding:0 8px 12px"></div>
+  `;
+  kap.appendChild(kutu);
+
+  const araInp = kutu.querySelector(".ih-ara");
+  const liste = kutu.querySelector(".ih-liste");
+
+  function listele(filtre){
+    const fKel = filtre ? ihaleKelime(filtre) : [];
+    let html = "";
+    for(let i=0; i<IHALE_KALEMLERI.length; i++){
+      const k = IHALE_KALEMLERI[i];
+      if(fKel.length){
+        const kKel = ihaleKelime(k[2]);
+        const kAd = katla(k[2]);
+        const eslesme = fKel.some(w => kKel.some(z => z.startsWith(w.slice(0,4))) || kAd.includes(katla(filtre)));
+        if(!eslesme) continue;
+      }
+      html += `<button type="button" data-idx="${i}" style="display:flex;width:100%;gap:8px;align-items:center;text-align:left;padding:10px 12px;border:0;border-bottom:1px solid var(--line);background:none;cursor:pointer;border-radius:8px">
+        <span style="min-width:36px;text-align:center;font-weight:700;color:var(--brand)">${k[1]}</span>
+        <span style="flex:1"><b>${esc(k[2])}</b><div class="small muted">${esc(k[0])} · ${esc(k[3])}</div></span>
+      </button>`;
+    }
+    liste.innerHTML = html || '<div class="small muted" style="padding:20px;text-align:center">Sonuç bulunamadı</div>';
+
+    liste.querySelectorAll("[data-idx]").forEach(btn => {
+      btn.onclick = () => {
+        const idx = +btn.dataset.idx;
+        takmaAdKaydet(metin, idx);
+        document.body.removeChild(kap);
+        toast("✓ \"" + metin + "\" → " + IHALE_KALEMLERI[idx][2] + " eşleştirildi");
+        if(onSec) onSec(idx);
+      };
+    });
+  }
+
+  araInp.addEventListener("input", () => listele(araInp.value));
+  kutu.querySelector(".kapat-btn").onclick = () => document.body.removeChild(kap);
+  kap.addEventListener("click", e => { if(e.target === kap) document.body.removeChild(kap); });
+
+  document.body.appendChild(kap);
+  listele(metin); /* Başlangıçta girilen metinle filtrele */
+  araInp.focus();
+}
+
+/* İhale kalemi otomatik eşleştirme — ürünü ihale kalemine bağlar
+   Dönüş: { basarili, idx, kalemAd, kaynak, guven:"yuksek"|"dusuk" } veya null */
+function ihaleOtoEsle(u){
+  if(!u || !u.ad || u.tanimsiz) return null;
+  if(u.ihale && u.ihaleOnayliMi) return null; /* zaten bağlı */
+  const sonuc = ihaleKalemiAra(u.ad);
+  if(!sonuc) return null;
+  const k = IHALE_KALEMLERI[sonuc.idx];
+  if(!k) return null;
+
+  /* Güven seviyesi: tam kelime eşleşmesi + kaynak ihale ise yüksek */
+  const uKel = ihaleKelime(u.ad);
+  const kKel = ihaleKelime(k[2]);
+  const tamEslesme = uKel.length > 0 && kKel.length > 0 &&
+    uKel.every(w => kKel.some(z => z === w || z.startsWith(w) && w.length >= 4));
+  const guven = (tamEslesme && (sonuc.kaynak === "ihale" || sonuc.kaynak === "takmaAd")) ? "yuksek" : "dusuk";
+
+  return { basarili: true, idx: sonuc.idx, kalemAd: k[2], birim: k[3], grup: k[0], sira: k[1], kaynak: sonuc.kaynak, guven };
+}
+
+/* Ürünü ihale kalemine bağla (idx üzerinden) */
+function ihaleIdxBagla(barkod, ihaleIdx){
+  const u = V.urunler[barkod];
+  const k = IHALE_KALEMLERI[ihaleIdx];
+  if(!u || !k) return false;
+  u.ihale = k[0] + "/" + k[1];
+  u.ihaleAd = k[2];
+  u.ihaleBirim = k[3];
+  u.ihaleOnayliMi = true;
+  u.ihaleKalemIdx = ihaleIdx;
+  delete u.ihaleEslesme;
+  kaydet();
+  return true;
+}
+
+/* Toplu eşleştirme — tüm eşleşmemiş ürünleri tarar
+   Yüksek güvenli olanları otomatik bağlar, düşük güvenli olanları listeler
+   Dönüş: { otoBaglanan:[], onayBekleyen:[], eslesmeyen:[] } */
+function ihaleTopluEsle(){
+  const sonuc = { otoBaglanan:[], onayBekleyen:[], eslesmeyen:[] };
+  for(const [barkod, u] of Object.entries(V.urunler)){
+    if(u.tanimsiz || !u.ad) continue;
+    if(u.ihale && u.ihaleOnayliMi) continue; /* zaten bağlı */
+    if(u.ihaleEslesme === false) continue; /* kullanıcı eşleşmesin demiş */
+    const es = ihaleOtoEsle(u);
+    if(!es){ sonuc.eslesmeyen.push({ barkod, ad: u.ad }); continue; }
+    if(es.guven === "yuksek"){
+      ihaleIdxBagla(barkod, es.idx);
+      sonuc.otoBaglanan.push({ barkod, ad: u.ad, kalemAd: es.kalemAd, kaynak: es.kaynak });
+    } else {
+      sonuc.onayBekleyen.push({ barkod, ad: u.ad, idx: es.idx, kalemAd: es.kalemAd, birim: es.birim, kaynak: es.kaynak });
+    }
+  }
+  return sonuc;
+}
+
+/* Toplu eşleştirme UI — sonuçları gösterir, onay bekleyenleri tek tek sorar */
+function ihaleTopluEsleDlg(){
+  const s = ihaleTopluEsle();
+  let html = "";
+
+  if(s.otoBaglanan.length){
+    html += `<div style="margin-bottom:16px"><div style="font-weight:700;color:#1B6B52;margin-bottom:6px">✅ Otomatik eşleşen (${s.otoBaglanan.length})</div>`;
+    html += s.otoBaglanan.map(x => `<div class="small" style="padding:3px 0">${esc(x.ad)} → <b>${esc(x.kalemAd)}</b></div>`).join("");
+    html += `</div>`;
+  }
+
+  if(s.onayBekleyen.length){
+    html += `<div style="margin-bottom:16px"><div style="font-weight:700;color:#E6A817;margin-bottom:6px">⚠️ Onay bekleyen (${s.onayBekleyen.length})</div>`;
+    html += `<div class="small muted" style="margin-bottom:8px">Emin olmadığım eşleşmeler — onayla veya değiştir</div>`;
+    html += s.onayBekleyen.map((x,i) => `<div style="display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)">
+      <span style="flex:1"><b>${esc(x.ad)}</b> → ${esc(x.kalemAd)} <span class="small muted">(${esc(x.birim)})</span></span>
+      <button type="button" class="btn sm primary" data-onay="${i}">✓</button>
+      <button type="button" class="btn sm" data-degis="${i}">Değiştir</button>
+      <button type="button" class="btn sm" data-atla="${i}">Atla</button>
+    </div>`).join("");
+    html += `</div>`;
+  }
+
+  if(s.eslesmeyen.length){
+    html += `<div><div style="font-weight:700;color:#C0392B;margin-bottom:6px">❌ Eşleşmeyen (${s.eslesmeyen.length})</div>`;
+    html += s.eslesmeyen.map(x => `<div class="small" style="padding:3px 0">${esc(x.ad)} <button type="button" class="btn sm" data-elle="${esc(x.barkod)}" style="margin-left:8px">Elle eşle</button></div>`).join("");
+    html += `</div>`;
+  }
+
+  if(!s.otoBaglanan.length && !s.onayBekleyen.length && !s.eslesmeyen.length){
+    html = '<div style="text-align:center;padding:20px"><div style="font-size:36px">🎉</div><div style="font-weight:700;margin-top:8px">Tüm ürünler eşleşmiş durumda!</div></div>';
+  }
+
+  const d = dlg("📋 İhale Kalemi Eşleştirme", html, [{t:"Kapat"}], true);
+
+  /* Onay butonları */
+  $$("[data-onay]", d).forEach(btn => btn.onclick = () => {
+    const x = s.onayBekleyen[+btn.dataset.onay];
+    if(x){ ihaleIdxBagla(x.barkod, x.idx); btn.closest("div[style]").style.opacity="0.4"; btn.textContent="✓ Bağlandı"; btn.disabled=true;
+      btn.parentElement.querySelectorAll("[data-degis],[data-atla]").forEach(b=>b.remove()); toast("✓ " + x.ad + " → " + x.kalemAd); }
+  });
+
+  /* Değiştir butonları — ihale listesini açar */
+  $$("[data-degis]", d).forEach(btn => btn.onclick = () => {
+    const x = s.onayBekleyen[+btn.dataset.degis];
+    if(x) ihaleKalemiSecdir(x.ad, (idx) => {
+      ihaleIdxBagla(x.barkod, idx);
+      btn.closest("div[style]").style.opacity="0.4";
+      const onayBtn = btn.parentElement.querySelector("[data-onay]");
+      if(onayBtn){ onayBtn.textContent="✓ Bağlandı"; onayBtn.disabled=true; }
+      btn.remove(); btn.parentElement.querySelector("[data-atla]")?.remove();
+    });
+  });
+
+  /* Elle eşle butonları */
+  $$("[data-elle]", d).forEach(btn => btn.onclick = () => {
+    const barkod = btn.dataset.elle;
+    const u = V.urunler[barkod];
+    if(u) ihaleKalemiSecdir(u.ad, (idx) => {
+      ihaleIdxBagla(barkod, idx);
+      btn.textContent = "✓ " + IHALE_KALEMLERI[idx][2];
+      btn.disabled = true;
+      btn.className = "btn sm";
+      toast("✓ " + u.ad + " → " + IHALE_KALEMLERI[idx][2]);
+    });
+  });
+}
+
 function ihaleKartVar(i){ const k=IHALE_KALEMLERI[i], ky=k[0]+"/"+k[1]; const w=ihaleKelime(k[2]); return Object.values(V.urunler).some(u=>!u.tanimsiz&&u.ad&&(u.ihale===ky||(w.length&&(()=>{ const sz=katla(u.ad).split(/[^A-Z0-9]+/); return w.every(x=>sz.some(z=>z.startsWith(x.slice(0,5)))); })()))); }
 function ihaleAdGuzel(s){ return String(s).toLocaleLowerCase("tr").replace(/(^|[\s(]+)([^\s(])/g,(m,a,b)=>a+b.toLocaleUpperCase("tr")).replace(/\s+/g," ").trim(); }
 function ihaleKartAc(i){ const k=IHALE_KALEMLERI[i]; let kod; do{ const g="20"+String(Math.floor(Math.random()*1e10)).padStart(10,"0"); kod=g+kontrolHanesi(g); }while(V.urunler[kod]);
@@ -5043,7 +5329,7 @@ async function kbKaydet(sessiz){
   if(!lot){ lot={id:uid("l"), kres, barkod, lot:lotNo, ut:$("#l_ut").value, us:$("#l_us").value, skt, sktTur:$("#l_tur").value, girisTarihi:tt, ted:$("#l_ted").value, irs:$("#l_irs").value.trim(), fiyat,
       kontrol, karar, not:$("#l_not").value.trim(), fotoIds:fotoId?[fotoId]:[], etiketMetni:KB.ocrMetin||"", red:karar==="RED"}; V.lotlar[lot.id]=lot; }
   else { if(fotoId) (lot.fotoIds=lot.fotoIds||[]).push(fotoId); }
-  hareketEkle({tur:karar==="RED"?"RED":"GIRIS", kres, barkod, lotId:lot.id, miktar:karar==="RED"?0:miktar, kayitMiktar:miktar, fiyat, ack:(karar==="SARTLI"?"Şartlı kabul. ":"")+($("#l_not").value.trim()||"")+($("#l_irs").value.trim()?" · İrs: "+$("#l_irs").value.trim():""), tarih:tt});
+  hareketEkle({tur:karar==="RED"?"RED":"GIRIS", kres, barkod, lotId:lot.id, miktar:karar==="RED"?0:miktar, kayitMiktar:miktar, fiyat, ack:(karar==="SARTLI"?"Şartlı kabul. ":"")+($("#l_not").value.trim()||"")+($("#l_irs").value.trim()?" · İrs: "+$("#l_irs").value.trim():""), tarih:tt, ...(fotoId?{fotoIds:[fotoId]}:{})});
   kaydet(); urunListesiGuncelle();
   toast((karar==="RED"?"RED kaydedildi: ":"Kaydedildi: ")+ad+" · "+nf(miktar)+" "+u.birim);
   KB.ocrMetin=""; kbSifirla(); kbBugunCiz();
@@ -5769,7 +6055,10 @@ function syIsle(bosSifir){
       hedef[son.id]=(hedef[son.id]||0)+kalanGenel;
     }
     let tutar=0, fiyatYok=false;
-    for(const id in hedef){ const f=yuvarla(hedef[id]-kalanOf(id)); if(Math.abs(f)>1e-9){ const l=V.lotlar[id]; const fy=l.fiyat??x.fiyat; hareketEkle({tur:"SAYIM",kres:s.kres,barkod:x.b,lotId:id,miktar:f,fiyat:fy,ack:"Sayım "+(s.sayan?"("+s.sayan+")":""),grup}); if(fy!=null) tutar+=f*fy; else fiyatYok=true; } }
+    for(const id in hedef){ const f=yuvarla(hedef[id]-kalanOf(id)); if(Math.abs(f)>1e-9){ const l=V.lotlar[id]; const fy=l.fiyat??x.fiyat;
+      /* Taze görsel referansı: bu sayıma ait fotoğrafları h: kaydına ekle */
+      const hFoto=(()=>{ const ft=[]; const skt=l.skt||""; const fl=(s.fotolar||{})[x.b+"|"+skt]; if(fl) ft.push(...fl); const fq=(s.fotolar||{})[x.b+"|?"]; if(fq) ft.push(...fq); return [...new Set(ft)]; })();
+      hareketEkle({tur:"SAYIM",kres:s.kres,barkod:x.b,lotId:id,miktar:f,fiyat:fy,ack:"Sayım "+(s.sayan?"("+s.sayan+")":""),grup, ...(hFoto.length?{fotoIds:hFoto}:{})}); if(fy!=null) tutar+=f*fy; else fiyatYok=true; } }
     const fark=yuvarla(x.okutuldu?x.say-x.sis:-x.sis);
     const zz=syZaman(s,x.b);
     satirlar.push({barkod:x.b, ad:x.u.ad, marka:x.u.marka||"", birim:x.u.birim, sayimSaati:zz.son||"", ilkSaat:zz.ilk||"", koli:koliMetin(x.u,x.okutuldu?x.say:0), sktMin:(sktDag.filter(d=>d[1]>0&&d[0]).map(d=>d[0]).sort()[0])||"", skt:sktDag.filter(d=>d[1]>0).sort().map(d=>(d[0]?trTarih(d[0]):"tarihsiz")+": "+nf(d[1])).join(", "), sistem:x.sis, sayilan:x.okutuldu?x.say:0, fark, fiyat:x.fiyat, tutar:fiyatYok&&!tutar?null:yuvarla(tutar)});
@@ -5875,6 +6164,7 @@ function durumNotSec(ids,sonra){ const ls=ids.map(i=>V.lotlar[i]).filter(Boolean
   $$("#dn_c button",b).forEach(x=>x.onclick=()=>{ sec=sec===x.dataset.n?"":x.dataset.n; $$("#dn_c button",b).forEach(y=>y.classList.toggle("on",y.dataset.n===sec)); }); }
 SAYFA.stok = {
   ilk(){ selDoldur($("#stGrup"),GRUPLAR,"","Tüm gruplar"); ["stAra","stGrup","stKapsam","stSifir"].forEach(i=>$("#"+i).addEventListener("input",()=>this.goster()));
+    $("#stIhaleEsle").onclick=()=>ihaleTopluEsleDlg();
     $("#stCsv").onclick=()=>this.csv(false); $("#stCsvR").onclick=()=>this.csv(true); $("#stYaz").onclick=()=>yazdir('<div class="rapor"><h2>Stok Durumu · '+esc($("#stKapsam").value==="tum"?"Tüm kreşler":aktifKres())+" · "+trTarih(bugun())+"</h2>"+$("#stTablo").innerHTML+"</div>"); },
   veri(){ const kap=$("#stKapsam").value, m=stokSatirlari(kap), ara=katla($("#stAra").value), g=$("#stGrup").value, sifir=$("#stSifir").checked;
     let r=Object.values(V.urunler).map(u=>Object.assign({u},m[u.barkod]||{b:u.barkod,mik:0,deger:0,lot:0,skt:null,bloke:0}));
